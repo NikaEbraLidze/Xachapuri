@@ -1,6 +1,6 @@
 # Repository guidance for coding agents
 
-This is the GAIA Agent Wallet hackathon project. Read the root `README.md` before making changes. It describes the product, shared contracts, demo profiles, and five-person work split.
+This is the GAIA Agent Wallet hackathon project. The five teammates are building it together under a short hackathon deadline, often working in the same repository at the same time. Read the root `README.md` before making changes. It describes the product, shared contracts, demo profiles, and current work split.
 
 ## Team ownership
 
@@ -10,7 +10,11 @@ This is the GAIA Agent Wallet hackathon project. Read the root `README.md` befor
 - **Rohan** leads `services/payments/`, including Flitt and Stripe adapters.
 - **Ibrahim** leads `solana/`.
 
-These assignments show who coordinates each area. Keep changes focused, and coordinate changes to shared contracts, root configuration, or another person's component with affected teammates.
+These assignments identify the lead and first point of contact for each area. They are not access restrictions. A teammate or coding agent may edit files outside the lead's folders whenever the task needs it. For example, end-to-end work may require a coordinated change to an API contract, its producer, its consumer, and its fixtures.
+
+Because work happens concurrently, inspect the current Git status and diffs before editing or committing. Preserve changes made by other teammates. Do not discard, reset, or overwrite someone else's uncommitted work. Keep commits focused, and tell affected teammates when a change touches shared contracts, root configuration, or another person's active component. Agree on contract changes with the components that produce and consume them.
+
+The goal is parallel progress with compatible pieces, not strict ownership boundaries. If ownership is unclear, coordinate with the listed lead while continuing independent work.
 
 ## Shared contracts and safety boundaries
 
