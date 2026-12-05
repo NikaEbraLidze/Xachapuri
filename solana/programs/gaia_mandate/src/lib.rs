@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 
-declare_id!("11111111111111111111111111111111");
+declare_id!("EAUBdKgrigFkMsim4gWCFh1JWCjQtEqh28bQ5adbKfCZ");
 
 const SECONDS_PER_DAY: i64 = 86_400;
 

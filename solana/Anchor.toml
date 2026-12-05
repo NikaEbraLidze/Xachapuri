@@ -6,10 +6,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-gaia_mandate = "11111111111111111111111111111111"
+gaia_mandate = "EAUBdKgrigFkMsim4gWCFh1JWCjQtEqh28bQ5adbKfCZ"
 
 [programs.devnet]
-gaia_mandate = "11111111111111111111111111111111"
+gaia_mandate = "EAUBdKgrigFkMsim4gWCFh1JWCjQtEqh28bQ5adbKfCZ"
 
 [registry]
 url = "https://api.apr.dev"
