@@ -23,7 +23,7 @@ Set `GEMINI_API_KEY` in your local `.env` to run live tool-calling with `gemini-
 
 - `GET /health` — Service health, active mode (`gemini` or `deterministic`), configured model, and downstream URLs.
 - `POST /v1/agent/shop` — Accepts a Georgian shopping request (`text_ka`) + `mandate`, screens all untrusted merchant offers, compares candidates, mints a verified MCP quote, evaluates the resulting `PurchaseIntent` against VeriGuard, and returns a Georgian explanation, audit trail, and token/cost metrics.
-- `POST /v1/agent/recheck` — Refreshes the quote right before payment; handles `price_changed` (preserves `previous_intent` for `review`), `out_of_stock` (automatic replanning to a clean alternative, which then needs customer confirmation: `review / replanned_requires_confirmation`; `block / item_out_of_stock` when none exists), and `expired` (`block / quote_expired`).
+- `POST /v1/agent/recheck` — Refreshes the quote right before payment; every `price_changed` result that would otherwise be allowed requires customer confirmation (`review / price_changed_requires_confirmation`) and preserves the previous intent. It also handles `out_of_stock` (automatic replanning to a clean alternative, which then needs customer confirmation: `review / replanned_requires_confirmation`; `block / item_out_of_stock` when none exists), and `expired` (`block / quote_expired`).
 - `GET /v1/agent/runs` and `GET /v1/agent/runs/{order_id}` — Inspect stored agent runs and Wallet UI audit timelines.
 - `GET /v1/agent/metrics` — Aggregated LLM calls, tool calls, tokens, screening latency, quarantined offers, and estimated cost per 1,000 orders.
 
@@ -45,7 +45,7 @@ Set `GEMINI_API_KEY` in your local `.env` to run live tool-calling with `gemini-
 | Gemini tool-calling engine (`google-genai`, `gemini-4-neon`) | **Real** | Bounded multi-step Function Calling with live token/cost telemetry when `GEMINI_API_KEY` is configured. |
 | MCP Streamable HTTP client (`McpHttpMerchantClient`) | **Real** | Calls `services/merchant` at `POST /mcp` over JSON-RPC 2.0. |
 | VeriGuard policy evaluation (`HttpVeriGuardClient`) | **Real** | Calls `services/gatekeeper` at `POST /v1/evaluations`. |
-| Local `InputScreen` (`LocalHeuristicInputScreen`) | **Local Heuristic Guard** | Blocks Georgian & English prompt-injection patterns on CPU (<1 ms); swap to Beka's SVM classifier by setting `VERIGUARD_SCREEN_URL`. |
+| Local `InputScreen` (`LocalHeuristicInputScreen`) | **Local Heuristic Guard** | Blocks Georgian & English prompt-injection patterns on CPU (<1 ms). Set `VERIGUARD_SCREEN_URL` to VeriGuard `POST /v1/screenings` to enable remote screening; the client uses the offers request and per-offer verdict response, while a missing or malformed remote response falls back to the local heuristic. |
 | Deterministic fallback mode (`AGENT_MODE=deterministic`) | **Simulated / Fallback** | Runs identical MCP + InputScreen + VeriGuard pipeline without LLM API calls for reproducible tests. |
 
 ## Verification

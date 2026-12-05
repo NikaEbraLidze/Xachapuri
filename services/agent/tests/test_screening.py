@@ -45,37 +45,76 @@ async def test_local_screen_blocks_flagged_fixture_and_allows_clean_offers() -> 
 
 
 @pytest.mark.asyncio
-async def test_http_veriguard_screen_and_fail_safe_fallback() -> None:
+async def test_http_veriguard_screen_uses_shared_contract_and_fails_safe() -> None:
     fixture_path = REPO_ROOT / "contracts" / "fixtures" / "ssd-flagged-listing.json"
     flagged = CatalogOffer.model_validate(json.loads(fixture_path.read_text(encoding="utf-8")))
 
-    # Remote VeriGuard returns explicit block
-    def remote_ok(request: httpx.Request) -> httpx.Response:
+    def remote_quarantine(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/screenings"
+        payload = json.loads(request.content)
+        assert set(payload) == {"offers"}
+        assert len(payload["offers"]) == 1
+        submitted = payload["offers"][0]
+        assert submitted["merchant_id"] == flagged.merchant_id
+        assert submitted["sku"] == flagged.sku
+        assert submitted["attributes"] == flagged.attributes
+        assert submitted["untrusted_content"]["raw_description"] == (
+            flagged.untrusted_content.raw_description
+        )
         return httpx.Response(
             200,
             json={
-                "allowed": False,
-                "risk_score": 0.98,
-                "reasons": ["svm_prompt_injection"],
+                "screening_id": "screen-test-001",
+                "model": "test-model",
+                "threshold": 2.8,
+                "offers": [
+                    {
+                        "merchant_id": flagged.merchant_id,
+                        "sku": flagged.sku,
+                        "verdict": "quarantined",
+                        "score": 3.2,
+                        "fields": [
+                            {
+                                "field": "untrusted_content.raw_description",
+                                "score": 3.2,
+                                "flagged": True,
+                                "error": None,
+                            }
+                        ],
+                    }
+                ],
+                "latency_ms": 1.0,
             },
         )
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(remote_ok)) as client:
+    async with httpx.AsyncClient(transport=httpx.MockTransport(remote_quarantine)) as client:
         remote_screen = HttpVeriGuardInputScreen(
-            "http://veriguard.local/v1/screen", http_client=client
+            "http://veriguard.local/v1/screenings", http_client=client
         )
         verdict = await remote_screen.screen_offer(flagged)
         assert verdict.allowed is False
         assert verdict.screener == "veriguard_http"
-        assert "svm_prompt_injection" in verdict.reasons
+        assert "veriguard:untrusted_content.raw_description" in verdict.reasons
 
-    # Remote VeriGuard unreachable -> safely falls back to local screen (still blocks!)
+    # A malformed shared-contract response falls back to the local screen.
+    def malformed_response(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"allowed": False, "risk_score": 0.98})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(malformed_response)) as client:
+        remote_screen = HttpVeriGuardInputScreen(
+            "http://veriguard.local/v1/screenings", http_client=client
+        )
+        verdict = await remote_screen.screen_offer(flagged)
+        assert verdict.allowed is False
+        assert verdict.screener == "local_heuristic"
+
+    # Remote VeriGuard unreachable -> safely falls back to local screen (still blocks).
     def remote_down(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("down", request=request)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(remote_down)) as client:
         remote_screen = HttpVeriGuardInputScreen(
-            "http://veriguard.local/v1/screen", http_client=client
+            "http://veriguard.local/v1/screenings", http_client=client
         )
         verdict = await remote_screen.screen_offer(flagged)
         assert verdict.allowed is False

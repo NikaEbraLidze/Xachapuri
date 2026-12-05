@@ -144,6 +144,38 @@ async def test_surge_delivery_recheck_triggers_review_and_preserves_previous_int
 
 
 @pytest.mark.asyncio
+async def test_in_budget_price_change_recheck_requires_customer_review() -> None:
+    m_runtime, agent = _make_stack()
+    t0 = datetime(2026, 12, 5, 12, 0, 0, tzinfo=UTC)
+    mandate = _demo_mandate(max_order_minor=20000)
+
+    initial = await agent.run_shopping_request(
+        ShopRequest(
+            text_ka="ერთი 1 TB გარე SSD მიწოდებით მაქსიმუმ 180 ლარად",
+            mandate=mandate,
+            order_id="order-small-surge-001",
+            now=t0,
+        )
+    )
+    assert initial.state == "authorized"
+    assert initial.intent is not None and initial.intent.total_minor == 13500
+
+    # The new 160 GEL total stays within both the mandate and customer budget.
+    apply_scenario(m_runtime.store, "surge_delivery")
+    rechecked = await agent.recheck_order(
+        RecheckRequest(order_id="order-small-surge-001", now=t0)
+    )
+
+    assert rechecked.state == "awaiting_review"
+    assert rechecked.decision is not None
+    assert rechecked.decision.outcome == "review"
+    assert rechecked.decision.reason_codes == ["price_changed_requires_confirmation"]
+    assert rechecked.intent is not None and rechecked.intent.total_minor == 16000
+    assert rechecked.previous_intent is not None and rechecked.previous_intent.total_minor == 13500
+    assert rechecked.payment_calls_made == 0
+
+
+@pytest.mark.asyncio
 async def test_out_of_stock_recheck_replans_to_alternative_offer() -> None:
     m_runtime, agent = _make_stack()
     t0 = datetime(2026, 12, 5, 12, 0, 0, tzinfo=UTC)

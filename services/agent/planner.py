@@ -385,6 +385,7 @@ class DuplicateOrderError(Exception):
 
 
 CUSTOMER_BUDGET_REASON = "exceeds_customer_budget"
+PRICE_CHANGE_CONFIRM_REASON = "price_changed_requires_confirmation"
 REPLAN_CONFIRM_REASON = "replanned_requires_confirmation"
 
 
@@ -1161,6 +1162,18 @@ class ShoppingAgent:
                 )
             )
         decision = _apply_customer_budget(decision, new_quote.total_minor, constraints)
+        if refreshed.status == "price_changed" and decision.outcome == "allow":
+            decision = decision.model_copy(
+                update={"outcome": "review", "reason_codes": [PRICE_CHANGE_CONFIRM_REASON]}
+            )
+            audit.append(
+                AuditEntry(
+                    at=decision.decided_at,
+                    actor="agent",
+                    event="decision_review",
+                    detail="Quote price changed; customer confirmation required",
+                )
+            )
         replanned = new_quote.merchant_id != prior.quote.merchant_id or (
             new_quote.items[0].sku != prior.quote.items[0].sku
         )

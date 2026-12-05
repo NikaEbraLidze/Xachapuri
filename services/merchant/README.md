@@ -28,11 +28,11 @@ uv run python -m services.merchant.mcp_server --transport stdio
 
 ## Demo Scenario Controls (`/admin/scenarios/{preset}`)
 
-Set `MERCHANT_ADMIN_TOKEN` to require an `X-Admin-Token` header on `/admin/*` (unset = open, for local demos only). Refreshing a quote that was replaced by a revised one returns `expired` / `quote_superseded`; repeated SKUs in `create_quote` are merged before the stock check, and the digest is recomputed whenever a quote's expiry changes.
+Set MERCHANT_ADMIN_TOKEN to a strong random value to enable admin routes; every request must include X-Admin-Token. When empty or unset, scenario-control routes return 503 and do not mutate merchant state. Refreshing a quote that was replaced by a revised one returns expired / quote_superseded; repeated SKUs in create_quote are merged before the stock check, and the digest is recomputed whenever a quote expiry changes.
 
 Live (`valid`, unexpired) quotes reserve stock: a new quote only gets units not held by other live quotes, and reservations lapse when the quote expires (`MERCHANT_QUOTE_TTL_SECONDS`). Quotes are only issued for supported delivery cities (Tbilisi, Batumi, Kutaisi, Rustavi, Zugdidi, Gori, Poti, Telavi, Mtskheta, in English or Georgian); others fail with "Delivery is not available". `quantity` must be a JSON integer (strings like `"2"` are rejected), and one-character search tokens are ignored. The merchant still quotes the demo malicious listing on purpose: it plays an untrusted marketplace, and screening is the agent's job.
 
-Use these endpoints to trigger failure/replanning cases during demos without restarting the server:
+Use these endpoints to trigger failure/replanning cases during demos without restarting the server. Configure MERCHANT_ADMIN_TOKEN first and send X-Admin-Token with each request; without the token, scenario controls are disabled:
 
 - `POST /admin/scenarios/reset` — Clean default state (`ssd-1tb-demo` = 13,500 tetri / 135 GEL, malicious listing enabled).
 - `POST /admin/scenarios/surge_delivery` — Raises `geotech-demo` delivery to 3,000 tetri (30 GEL) so `ssd-1tb-demo` becomes 16,000 tetri (160 GEL) → VeriGuard returns `review` (`order_over_limit`).

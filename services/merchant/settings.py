@@ -17,7 +17,7 @@ class MerchantSettings(BaseSettings):
         default=str(Path(__file__).resolve().parent / "data" / "merchant.db"),
         alias="MERCHANT_DB_PATH",
     )
-    # When set, /admin/* requires header `X-Admin-Token: <value>`.
+    # Required to enable /admin/*; every request must send the configured admin token.
     merchant_admin_token: str | None = Field(default=None, alias="MERCHANT_ADMIN_TOKEN")
     merchant_quote_ttl_seconds: int = Field(default=300, alias="MERCHANT_QUOTE_TTL_SECONDS")
     merchant_public_api_enabled: bool = Field(default=True, alias="MERCHANT_PUBLIC_API_ENABLED")

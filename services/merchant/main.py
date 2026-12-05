@@ -35,7 +35,12 @@ def create_app(runtime: MerchantRuntime | None = None) -> FastAPI:
 
     def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
         expected = rt.settings.merchant_admin_token
-        if expected and not (x_admin_token and hmac.compare_digest(x_admin_token, expected)):
+        if not expected or not expected.strip():
+            raise HTTPException(
+                status_code=503,
+                detail="Admin scenario controls are disabled; configure MERCHANT_ADMIN_TOKEN.",
+            )
+        if not (x_admin_token and hmac.compare_digest(x_admin_token, expected)):
             raise HTTPException(status_code=401, detail="Admin token required.")
 
     application.state.runtime = rt

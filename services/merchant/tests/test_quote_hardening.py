@@ -100,9 +100,10 @@ def test_admin_scenarios_require_token_when_configured() -> None:
         assert client.get("/admin/scenarios").status_code == 401
 
 
-def test_admin_scenarios_open_when_token_unset() -> None:
+def test_admin_scenarios_are_disabled_when_token_is_unset() -> None:
     with TestClient(create_app(_runtime())) as client:
-        assert client.post("/admin/scenarios/reset").status_code == 200
+        assert client.post("/admin/scenarios/reset").status_code == 503
+        assert client.get("/admin/scenarios").status_code == 503
 
 
 @pytest.mark.asyncio

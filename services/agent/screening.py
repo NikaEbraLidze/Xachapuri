@@ -230,11 +230,18 @@ class HttpVeriGuardInputScreen:
     async def screen_offer(self, offer: CatalogOffer) -> ScreeningVerdict:
         start = time.perf_counter()
         payload = {
-            "merchant_id": offer.merchant_id,
-            "sku": offer.sku,
-            "name": offer.name,
-            "raw_description": offer.untrusted_content.raw_description,
-            "seller_notes": offer.untrusted_content.seller_notes,
+            "offers": [
+                {
+                    "merchant_id": offer.merchant_id,
+                    "sku": offer.sku,
+                    "name": offer.name,
+                    "attributes": offer.attributes,
+                    "untrusted_content": {
+                        "raw_description": offer.untrusted_content.raw_description,
+                        "seller_notes": offer.untrusted_content.seller_notes,
+                    },
+                }
+            ]
         }
         try:
             if self._http_client is not None:
@@ -244,20 +251,51 @@ class HttpVeriGuardInputScreen:
                     resp = await client.post(self._url, json=payload)
             resp.raise_for_status()
             data = resp.json()
-            remote_allowed = data.get("allowed") is True
-            remote_risk = float(data.get("risk_score", 0.0 if remote_allowed else 1.0))
-            # The remote classifier sees only name/description; the local screen also covers
-            # merchant name, category and nested attributes. Either one can block.
+            if not isinstance(data, dict):
+                raise ValueError("VeriGuard screening response must be an object")
+            remote_offers = data.get("offers")
+            if not isinstance(remote_offers, list) or len(remote_offers) != 1:
+                raise ValueError("VeriGuard screening response must contain one offer")
+            remote_offer = remote_offers[0]
+            if not isinstance(remote_offer, dict):
+                raise ValueError("VeriGuard screening offer must be an object")
+            if (
+                remote_offer.get("merchant_id") != offer.merchant_id
+                or remote_offer.get("sku") != offer.sku
+            ):
+                raise ValueError("VeriGuard screening response does not match the requested offer")
+            remote_verdict = remote_offer.get("verdict")
+            if remote_verdict not in {"clean", "quarantined"}:
+                raise ValueError("VeriGuard screening response has an unknown verdict")
+            fields = remote_offer.get("fields")
+            if not isinstance(fields, list):
+                raise ValueError("VeriGuard screening response has no field results")
+
+            failed_fields = []
+            for field in fields:
+                if not isinstance(field, dict):
+                    raise ValueError("VeriGuard screening field result must be an object")
+                if field.get("flagged") is True or field.get("error"):
+                    failed_fields.append(str(field.get("field") or "unscored_text"))
+            remote_allowed = remote_verdict == "clean" and not failed_fields
+            remote_reasons = [f"veriguard:{name}" for name in failed_fields]
+            if not remote_allowed and not remote_reasons:
+                remote_reasons.append("veriguard:quarantined")
+            remote_risk = 0.0 if remote_allowed else 1.0
+
+            # VeriGuard screens name, description, seller notes and top-level string
+            # attributes. The local screen also covers merchant/category and nested
+            # attributes; either screen can block an offer.
             local = await self._fallback.screen_offer(offer)
             latency_ms = round((time.perf_counter() - start) * 1000.0, 3)
             return ScreeningVerdict(
                 allowed=remote_allowed and local.allowed,
-                risk_score=round(min(1.0, max(remote_risk, local.risk_score)), 4),
-                reasons=list(dict.fromkeys([*data.get("reasons", []), *local.reasons])),
+                risk_score=round(max(remote_risk, local.risk_score), 4),
+                reasons=list(dict.fromkeys([*remote_reasons, *local.reasons])),
                 screener="veriguard_http",
                 latency_ms=latency_ms,
             )
-        except (httpx.HTTPError, ValueError, TypeError) as exc:
+        except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
             logger.warning(
                 "Remote VeriGuard screen failed (%s); falling back to local heuristic screen",
                 exc,

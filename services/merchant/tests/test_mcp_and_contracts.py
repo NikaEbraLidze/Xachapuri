@@ -29,9 +29,10 @@ def _make_test_client() -> TestClient:
         MERCHANT_DB_PATH=":memory:",
         MERCHANT_PUBLIC_API_ENABLED=False,
         MERCHANT_QUOTE_TTL_SECONDS=300,
+        MERCHANT_ADMIN_TOKEN="test-admin-token",
     )
     runtime = create_merchant_runtime(settings=cfg, store=MerchantStore(":memory:"))
-    return TestClient(create_app(runtime))
+    return TestClient(create_app(runtime), headers={"X-Admin-Token": "test-admin-token"})
 
 
 def _mcp_rpc(
