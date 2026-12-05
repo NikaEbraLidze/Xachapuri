@@ -5,29 +5,29 @@
         reverse_proxy gatekeeper:8000
     }
 
+    handle_path /api/payments/* {
+        reverse_proxy payments:8010
+    }
+
     handle_path /api/solana/* {
         reverse_proxy solana-adapter:8005
     }
 
-    # Uncomment as teammate services come online:
-    #
-    # handle /webhooks/flitt* {
-    #     reverse_proxy payments:8002
-    # }
-    #
-    # handle /webhooks/stripe* {
-    #     reverse_proxy payments:8002
-    # }
+    handle /v1/webhooks/flitt* {
+        reverse_proxy payments:8010
+    }
+
+    handle /v1/webhooks/stripe* {
+        reverse_proxy payments:8010
+    }
+
+    # Uncomment once Nika pushes services/agent:
     #
     # handle_path /api/agent/* {
     #     reverse_proxy agent:8003
     # }
-    #
-    # handle {
-    #     reverse_proxy wallet:5173
-    # }
 
     handle {
-        respond "GAIA Agent Wallet API gateway is running" 200
+        reverse_proxy wallet:80
     }
 }

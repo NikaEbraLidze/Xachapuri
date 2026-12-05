@@ -15,6 +15,45 @@ services:
       timeout: 5s
       retries: 10
 
+  payments:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      GAIA_DATABASE_PATH: /app/.data/gaia.sqlite3
+    ports:
+      - "127.0.0.1:8010:8010"
+    volumes:
+      - gaia_sqlite_data:/app/.data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "uv",
+          "run",
+          "--no-sync",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command:
+      [
+        "uv",
+        "run",
+        "--no-sync",
+        "uvicorn",
+        "services.payments.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8010",
+      ]
+
   gatekeeper:
     build:
       context: .
@@ -23,10 +62,16 @@ services:
       - .env
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://gaia:gaia@postgres:5432/gaia}
+      GAIA_DATABASE_PATH: /app/.data/gaia.sqlite3
+      PAYMENT_SERVICE_URL: http://payments:8010
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - gaia_sqlite_data:/app/.data
     depends_on:
       postgres:
+        condition: service_healthy
+      payments:
         condition: service_healthy
     healthcheck:
       test:
@@ -62,7 +107,7 @@ services:
     env_file:
       - .env
     ports:
-      - "8005:8005"
+      - "127.0.0.1:8005:8005"
     healthcheck:
       test:
         [
@@ -90,32 +135,32 @@ services:
         "8005",
       ]
 
-  # Teammate service templates — uncomment as each service becomes runnable:
-  #
-  # payments:
-  #   build: .
-  #   env_file: .env
-  #   ports: ["8002:8002"]
-  #   depends_on:
-  #     postgres: { condition: service_healthy }
-  #   command: ["uv", "run", "--no-sync", "uvicorn", "services.payments.main:app", "--host", "0.0.0.0", "--port", "8002"]
+  wallet:
+    build:
+      context: .
+      dockerfile: apps/wallet/Dockerfile
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      gatekeeper:
+        condition: service_healthy
+      solana-adapter:
+        condition: service_healthy
+
+  # Remaining teammate service templates — uncomment once Nika pushes agent/merchant:
   #
   # agent:
   #   build: .
   #   env_file: .env
-  #   ports: ["8003:8003"]
+  #   ports: ["127.0.0.1:8003:8003"]
   #   command: ["uv", "run", "--no-sync", "uvicorn", "services.agent.main:app", "--host", "0.0.0.0", "--port", "8003"]
   #
   # merchant:
   #   build: .
   #   env_file: .env
-  #   ports: ["8004:8004"]
+  #   ports: ["127.0.0.1:8004:8004"]
   #   command: ["uv", "run", "--no-sync", "uvicorn", "services.merchant.main:app", "--host", "0.0.0.0", "--port", "8004"]
-  #
-  # wallet:
-  #   build: ./apps/wallet
-  #   env_file: .env
-  #   ports: ["5173:5173"]
 
 volumes:
   gaia_pgdata:
+  gaia_sqlite_data:
