@@ -1,9 +1,11 @@
 import { useWallet } from "../store";
+import { useGatekeeperStatus } from "../useGatekeeper";
 
 export function Header() {
   const revokedAt = useWallet((s) => s.mandate.revoked_at);
   const mandateId = useWallet((s) => s.mandate.mandate_id);
   const mandateVersion = useWallet((s) => s.mandate.version);
+  const gatekeeper = useGatekeeperStatus();
 
   return (
     <header className="sticky top-0 z-20 border-b border-tbc-100 bg-tbc-50/85 backdrop-blur-xl">
@@ -31,9 +33,7 @@ export function Header() {
         <div className="flex-1" />
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <span className="hidden md:inline-flex pill bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200">
-            demo profile · flitt
-          </span>
+          <GatekeeperChip status={gatekeeper} />
           {revokedAt ? (
             <span className="pill bg-red-50 text-red-700 ring-1 ring-red-300">
               <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
@@ -58,6 +58,42 @@ export function Header() {
         </div>
       </div>
     </header>
+  );
+}
+
+function GatekeeperChip({
+  status,
+}: {
+  status: ReturnType<typeof useGatekeeperStatus>;
+}) {
+  if (status.state === "loading") {
+    return (
+      <span className="hidden md:inline-flex pill bg-tbc-100 text-tbc-400 ring-1 ring-tbc-200">
+        <span className="w-1.5 h-1.5 rounded-full bg-tbc-300 animate-pulse" />
+        gatekeeper · checking
+      </span>
+    );
+  }
+  if (status.state === "offline") {
+    return (
+      <span
+        className="hidden md:inline-flex pill bg-red-50 text-red-700 ring-1 ring-red-300"
+        title={status.error}
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+        gatekeeper · offline
+      </span>
+    );
+  }
+  const { mandate_backend, payment_provider, app_env } = status.profile;
+  return (
+    <span
+      className="hidden md:inline-flex pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300"
+      title={`env ${app_env} · checked ${status.checkedAt}`}
+    >
+      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]" />
+      gatekeeper · {mandate_backend} · {payment_provider}
+    </span>
   );
 }
 

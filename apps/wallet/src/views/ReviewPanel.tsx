@@ -1,12 +1,20 @@
-import { approveReview, rejectReview, useWallet } from "../store";
+import { useState } from "react";
+import { applyLiveDecision, approveReview, rejectReview, useWallet } from "../store";
 import { diffMinor, formatMinor } from "../money";
 import { DecisionPill, RoutePill } from "../components/Badge";
 import { IconArrow, IconReview } from "../components/Icons";
+import { api, ApiError } from "../api";
 
 export function ReviewPanel() {
   const order = useWallet((s) =>
     s.orders.find((o) => o.order_id === s.selectedOrderId)
   );
+  const [recheck, setRecheck] = useState<
+    | { state: "idle" }
+    | { state: "loading" }
+    | { state: "error"; message: string }
+  >({ state: "idle" });
+
   if (!order) return null;
 
   const mandate = order.mandate;
@@ -50,6 +58,47 @@ export function ReviewPanel() {
           ))}
         </div>
       )}
+
+      <div className="mt-4 flex items-center gap-2 flex-wrap">
+        <button
+          className="btn-ghost"
+          disabled={recheck.state === "loading"}
+          onClick={async () => {
+            setRecheck({ state: "loading" });
+            try {
+              const result = await api.evaluate({
+                mandate: order.mandate,
+                intent: order.intent,
+                now: new Date().toISOString(),
+              });
+              applyLiveDecision(order.order_id, {
+                outcome: result.outcome,
+                reasons: result.reasons,
+              });
+              setRecheck({ state: "idle" });
+            } catch (e) {
+              const message =
+                e instanceof ApiError
+                  ? e.message
+                  : (e as Error).message ?? "unknown error";
+              setRecheck({ state: "error", message });
+            }
+          }}
+        >
+          {recheck.state === "loading"
+            ? "Re-checking…"
+            : "Re-check with VeriGuard"}
+        </button>
+        {recheck.state === "error" && (
+          <span
+            className="pill bg-red-50 text-red-700 ring-1 ring-red-300"
+            title={recheck.message}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+            gatekeeper unreachable
+          </span>
+        )}
+      </div>
 
       {prev && change && (
         <div className="mt-6 rounded-2xl border-2 border-solana-purple-200 bg-solana-purple-50/70 p-5 md:p-6">

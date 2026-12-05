@@ -132,3 +132,27 @@ export function revokeMandate() {
 export function restoreMandate() {
   set({ ...state, mandate: { ...state.mandate, revoked_at: null } });
 }
+
+export function applyLiveDecision(
+  order_id: string,
+  decision: { outcome: "allow" | "review" | "block"; reasons: string[] }
+) {
+  updateOrder(order_id, (o) => ({
+    ...o,
+    decision: {
+      outcome: decision.outcome,
+      reason_codes: decision.reasons,
+      decided_at: new Date().toISOString(),
+    },
+    audit: [
+      ...o.audit,
+      stamp(
+        "veriguard",
+        `live_decision_${decision.outcome}`,
+        decision.reasons.length
+          ? decision.reasons.join(", ")
+          : "no reason codes"
+      ),
+    ],
+  }));
+}

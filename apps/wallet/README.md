@@ -45,6 +45,22 @@ Amounts are rendered from integer tetri (`formatMinor` in `src/money.ts`).
   4. Selecting `order-demo-001` and simulating the Flitt receipt in **Timeline** adds a receipt card and increments the audit count to 1.
   5. Revoking the mandate (top right of **Mandate**) appends a `mandate_revoked` audit entry on the non-final order.
 
+## Gatekeeper API integration
+
+The wallet talks to Beka's gatekeeper via a Vite dev proxy — the browser calls `/api/*` and Vite forwards to `http://127.0.0.1:8000`. Start the gatekeeper in another terminal from the repo root:
+
+```powershell
+uv run uvicorn services.gatekeeper.main:app --reload
+```
+
+Wired today:
+- **Header gatekeeper chip** — polls `GET /health` + `GET /v1/profile` every 5s. Shows `gatekeeper · bank_managed · flitt` when up, `offline` (with error in tooltip) when down.
+- **Review panel → "Re-check with VeriGuard"** button — POSTs the current `{mandate, intent}` to `/v1/evaluations` and overwrites the local decision with the real outcome + reason codes, and appends a `live_decision_<outcome>` audit entry.
+
+Both calls use the typed client in [src/api.ts](src/api.ts). The hook [src/useGatekeeper.ts](src/useGatekeeper.ts) handles the polling and offline state. The store action `applyLiveDecision` records the result.
+
+For a built deploy, set `VITE_API_BASE` (e.g. `https://gatekeeper.example/`) and `/api` is bypassed.
+
 ## Integration seams
 
 This UI consumes four shapes. It will swap the fixture loader for real sources as teammates ship:
@@ -53,7 +69,7 @@ This UI consumes four shapes. It will swap the fixture loader for real sources a
 |---|---|---|
 | `Mandate` | `contracts/fixtures/ssd-*.json` | Bank-managed mandate backend (Beka) and Solana program (Ibrahim). |
 | `PurchaseIntent` / quote changes | Same fixtures | Shopping agent output (Nika) via gatekeeper envelope. |
-| `Decision` | Hand-authored in `src/fixtures.ts` | Gatekeeper `POST /v1/evaluations` response (Beka). |
+| `Decision` | Hand-authored in `src/fixtures.ts`, replaceable via "Re-check with VeriGuard" | Gatekeeper `POST /v1/evaluations` response (Beka). |
 | `Receipt` | Synthesized in `src/store.ts` on "Simulate Flitt receipt" | Payment adapter callbacks (Rohan). |
 
 The TypeScript mirror of the shared schema lives in `src/types.ts`. Keep it aligned with `contracts/purchase-intent.schema.json` on every schema change.
