@@ -1,0 +1,231 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+from .catalog.composite import CompositeCatalogProvider
+from .models import Quote, QuoteItem, QuoteRefreshResult, QuoteRequestItem
+from .settings import MerchantSettings
+from .store import MerchantStore
+
+
+def compute_quote_digest(
+    *,
+    merchant_id: str,
+    currency: str,
+    items: list[QuoteItem],
+    delivery_minor: int,
+    total_minor: int,
+    quote_expires_at: datetime,
+) -> str:
+    """Compute a deterministic SHA-256 digest binding the exact quote terms."""
+    canonical = {
+        "merchant_id": merchant_id,
+        "currency": currency,
+        "items": [item.model_dump() for item in items],
+        "delivery_minor": delivery_minor,
+        "total_minor": total_minor,
+        "quote_expires_at": quote_expires_at.astimezone(UTC).isoformat(),
+    }
+    encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+class QuoteEngine:
+    """Creates, persists, and re-validates time-bound merchant quotes in integer tetri."""
+
+    def __init__(
+        self,
+        catalog: CompositeCatalogProvider,
+        store: MerchantStore,
+        settings: MerchantSettings,
+    ) -> None:
+        self._catalog = catalog
+        self._store = store
+        self._settings = settings
+
+    async def create_quote(
+        self,
+        merchant_id: str,
+        items: list[QuoteRequestItem],
+        delivery_city: str = "Tbilisi",
+        now: datetime | None = None,
+    ) -> Quote:
+        if not items:
+            raise ValueError("At least one item is required to create a quote.")
+
+        merchant = await self._catalog.get_merchant_profile(merchant_id)
+        if merchant is None:
+            raise ValueError(f"Unknown merchant_id: {merchant_id}")
+
+        quote_items: list[QuoteItem] = []
+        delivery_minor: int | None = None
+
+        for req in items:
+            offer = await self._catalog.get_offer(
+                merchant_id=merchant_id,
+                sku=req.sku,
+                delivery_city=delivery_city,
+            )
+            if offer is None:
+                raise ValueError(f"SKU '{req.sku}' not found for merchant '{merchant_id}'.")
+            if not offer.in_stock or offer.stock_qty < req.quantity:
+                raise ValueError(
+                    f"Insufficient stock for SKU '{req.sku}': "
+                    f"requested {req.quantity}, available {offer.stock_qty}."
+                )
+            quote_items.append(
+                QuoteItem(
+                    sku=offer.sku,
+                    name=offer.name,
+                    quantity=req.quantity,
+                    unit_price_minor=offer.unit_price_minor,
+                )
+            )
+            delivery_minor = offer.delivery_minor
+
+        assert delivery_minor is not None
+        subtotal_minor = sum(item.quantity * item.unit_price_minor for item in quote_items)
+        total_minor = subtotal_minor + delivery_minor
+
+        current = (now or datetime.now(UTC)).astimezone(UTC)
+        state = self._store.get_scenario_state()
+        if state.force_expire_quotes:
+            expires_at = current - timedelta(seconds=60)
+            status = "expired"
+        else:
+            expires_at = current + timedelta(seconds=self._settings.merchant_quote_ttl_seconds)
+            status = "valid"
+
+        digest = compute_quote_digest(
+            merchant_id=merchant_id,
+            currency="GEL",
+            items=quote_items,
+            delivery_minor=delivery_minor,
+            total_minor=total_minor,
+            quote_expires_at=expires_at,
+        )
+
+        quote = Quote(
+            quote_id=f"quote-{uuid4().hex[:12]}",
+            quote_digest=digest,
+            merchant_id=merchant_id,
+            currency="GEL",
+            items=quote_items,
+            subtotal_minor=subtotal_minor,
+            delivery_minor=delivery_minor,
+            total_minor=total_minor,
+            delivery_city=delivery_city,
+            supported_routes=list(merchant.supported_routes),
+            status=status,
+            created_at=current,
+            quote_expires_at=expires_at,
+        )
+        self._store.save_quote(quote)
+        return quote
+
+    async def refresh_quote(
+        self,
+        quote_id: str,
+        now: datetime | None = None,
+    ) -> QuoteRefreshResult:
+        existing = self._store.get_quote(quote_id)
+        if existing is None:
+            raise KeyError(f"Quote not found: {quote_id}")
+
+        current = (now or datetime.now(UTC)).astimezone(UTC)
+        state = self._store.get_scenario_state()
+
+        if state.force_expire_quotes or existing.quote_expires_at.astimezone(UTC) <= current:
+            expired = existing.model_copy(
+                update={
+                    "status": "expired",
+                    "quote_expires_at": (
+                        current - timedelta(seconds=1)
+                        if state.force_expire_quotes
+                        else existing.quote_expires_at
+                    ),
+                }
+            )
+            self._store.save_quote(expired)
+            return QuoteRefreshResult(
+                original_quote_id=existing.quote_id,
+                status="expired",
+                reasons=["quote_expired"],
+                previous_total_minor=existing.total_minor,
+                current_total_minor=None,
+                price_delta_minor=None,
+                quote=expired,
+            )
+
+        recomputed_items: list[QuoteItem] = []
+        current_delivery_minor: int | None = None
+        for item in existing.items:
+            offer = await self._catalog.get_offer(
+                merchant_id=existing.merchant_id,
+                sku=item.sku,
+                delivery_city=existing.delivery_city,
+            )
+            if offer is None or not offer.in_stock or offer.stock_qty < item.quantity:
+                oos = existing.model_copy(update={"status": "out_of_stock"})
+                self._store.save_quote(oos)
+                return QuoteRefreshResult(
+                    original_quote_id=existing.quote_id,
+                    status="out_of_stock",
+                    reasons=["item_out_of_stock"],
+                    previous_total_minor=existing.total_minor,
+                    current_total_minor=None,
+                    price_delta_minor=None,
+                    quote=oos,
+                )
+            recomputed_items.append(
+                QuoteItem(
+                    sku=offer.sku,
+                    name=offer.name,
+                    quantity=item.quantity,
+                    unit_price_minor=offer.unit_price_minor,
+                )
+            )
+            current_delivery_minor = offer.delivery_minor
+
+        assert current_delivery_minor is not None
+        current_subtotal = sum(i.quantity * i.unit_price_minor for i in recomputed_items)
+
+        reasons: list[str] = []
+        if current_delivery_minor != existing.delivery_minor:
+            reasons.append("delivery_fee_changed")
+        if current_subtotal != existing.subtotal_minor:
+            reasons.append("item_price_changed")
+
+        if reasons:
+            self._store.update_quote_status(existing.quote_id, "price_changed")
+            revised = await self.create_quote(
+                merchant_id=existing.merchant_id,
+                items=[
+                    QuoteRequestItem(sku=item.sku, quantity=item.quantity)
+                    for item in existing.items
+                ],
+                delivery_city=existing.delivery_city,
+                now=current,
+            )
+            return QuoteRefreshResult(
+                original_quote_id=existing.quote_id,
+                status="price_changed",
+                reasons=reasons,
+                previous_total_minor=existing.total_minor,
+                current_total_minor=revised.total_minor,
+                price_delta_minor=revised.total_minor - existing.total_minor,
+                quote=revised,
+            )
+
+        return QuoteRefreshResult(
+            original_quote_id=existing.quote_id,
+            status="valid",
+            reasons=[],
+            previous_total_minor=existing.total_minor,
+            current_total_minor=existing.total_minor,
+            price_delta_minor=0,
+            quote=existing,
+        )
