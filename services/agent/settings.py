@@ -32,6 +32,9 @@ class AgentSettings(BaseSettings):
         default=None,
         alias="VERIGUARD_SCREEN_URL",
     )
+    # Lets HTTP callers pass `now` (demo/time-travel only). Off by default: a client-chosen
+    # clock would let expired mandates and quotes pass VeriGuard.
+    agent_allow_client_clock: bool = Field(default=False, alias="AGENT_ALLOW_CLIENT_CLOCK")
     agent_http_timeout_seconds: float = Field(
         default=15.0,
         alias="AGENT_HTTP_TIMEOUT_SECONDS",

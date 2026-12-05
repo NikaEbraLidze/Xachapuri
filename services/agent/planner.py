@@ -39,38 +39,143 @@ def format_gel(minor: int) -> str:
     return f"{minor / 100:.2f} ლარი"
 
 
+MAX_ORDER_QUANTITY = 10
+
+# Product kinds: (customer request keywords, offer-side terms matched in name/category/form factor)
+PRODUCT_KINDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "storage": (
+        ("ssd", "სსდ", "დისკ", "მყარი", "storage", "drive", "hdd", "ვინჩესტერ"),
+        ("ssd", "storage", "drive"),
+    ),
+    "mouse": (("მაუს", "mouse"), ("mouse",)),
+    "hub": (("ჰაბ", "hub"), ("hub",)),
+    "laptop": (("ლეპტოპ", "ნოუთბუქ", "laptop", "notebook"), ("laptop",)),
+    "phone": (("ტელეფონ", "სმარტფონ", "smartphone", "phone"), ("smartphone", "phone")),
+    "tablet": (("პლანშეტ", "tablet"), ("tablet",)),
+    "monitor": (("მონიტორ", "monitor"), ("monitor",)),
+}
+
+GEORGIAN_NUMBER_WORDS = {
+    "ერთი": 1,
+    "ორი": 2,
+    "სამი": 3,
+    "ოთხი": 4,
+    "ხუთი": 5,
+    "ექვსი": 6,
+    "შვიდი": 7,
+    "რვა": 8,
+    "ცხრა": 9,
+    "ათი": 10,
+}
+
+_NEGATION_RE = re.compile(r"(?<!\w)(არ|არა|ნუ|not|no|don't|dont|without)(?!\w)", re.IGNORECASE)
+_CLAUSE_SPLIT_RE = re.compile(r"[,.;!?\n]|\s(?:მაგრამ|but)\s", re.IGNORECASE)
+_BUDGET_RE = re.compile(r"(\d+(?:[.,]\d{1,2})?)\s*(?:ლარ\w*|gel\b|₾)", re.IGNORECASE)
+_QTY_DIGIT_RE = re.compile(r"(\d+)\s*(?:ცალ\w*|pcs\b|pieces?\b|units?\b|x\b)", re.IGNORECASE)
+_QTY_X_RE = re.compile(r"(?<!\w)x\s*(\d+)(?!\w)", re.IGNORECASE)
+
+
 @dataclass
 class ParsedConstraints:
     min_capacity_gb: int | None = None
     requires_external: bool = False
     requires_ssd: bool = False
+    product_kind: str | None = None
+    quantity: int = 1
+    budget_minor: int | None = None
+
+    @property
+    def recognized(self) -> bool:
+        """True when the request names something concrete enough to buy."""
+        return self.product_kind is not None
+
+
+def _positive_clauses(lower: str) -> str:
+    """Drop clauses containing a negation ("1 TB არ მინდა") before spec parsing."""
+    clauses = [c for c in _CLAUSE_SPLIT_RE.split(lower) if c and c.strip()]
+    kept = [c for c in clauses if not _NEGATION_RE.search(c)]
+    return " ".join(kept)
+
+
+def _parse_budget_minor(lower: str) -> int | None:
+    amounts: list[int] = []
+    for match in _BUDGET_RE.finditer(lower):
+        raw = match.group(1).replace(",", ".")
+        lari, _, tetri = raw.partition(".")
+        amounts.append(int(lari) * 100 + int((tetri or "0").ljust(2, "0")[:2]))
+    return min(amounts) if amounts else None
+
+
+def _parse_quantity(positive: str) -> int:
+    match = _QTY_DIGIT_RE.search(positive) or _QTY_X_RE.search(positive)
+    if match:
+        return max(1, int(match.group(1)))
+    for word, value in GEORGIAN_NUMBER_WORDS.items():
+        if re.search(rf"(?<!\w){word}(?!\w)", positive):
+            return value
+    return 1
 
 
 def parse_request_constraints(text_ka: str) -> ParsedConstraints:
     lower = text_ka.lower()
+    positive = _positive_clauses(lower)
+
     min_cap: int | None = None
-    tb_match = re.search(r"(\d+)\s*(tb|ტბ|ტერაბაიტ)", lower)
-    gb_match = re.search(r"(\d+)\s*(gb|გბ|გიგაბაიტ)", lower)
+    tb_match = re.search(r"(\d+)\s*(tb|ტბ|ტერაბაიტ)", positive)
+    gb_match = re.search(r"(\d+)\s*(gb|გბ|გიგაბაიტ)", positive)
     if tb_match:
         min_cap = int(tb_match.group(1)) * 1000
     elif gb_match:
         min_cap = int(gb_match.group(1))
 
-    requires_external = any(k in lower for k in ("გარე", "პორტატულ", "external", "portable"))
-    requires_ssd = any(k in lower for k in ("ssd", "სსდ"))
+    product_kind: str | None = None
+    for kind, (request_terms, _offer_terms) in PRODUCT_KINDS.items():
+        if any(term in positive for term in request_terms):
+            product_kind = kind
+            break
+    if product_kind is None and min_cap is not None:
+        product_kind = "storage"
+
+    requires_external = any(k in positive for k in ("გარე", "პორტატულ", "external", "portable"))
+    requires_ssd = any(k in positive for k in ("ssd", "სსდ"))
     return ParsedConstraints(
         min_capacity_gb=min_cap,
         requires_external=requires_external,
         requires_ssd=requires_ssd,
+        product_kind=product_kind,
+        quantity=_parse_quantity(positive),
+        budget_minor=_parse_budget_minor(lower),
     )
+
+
+def offer_total_for(offer: ScreenedOffer, quantity: int) -> int:
+    return offer.unit_price_minor * quantity + offer.delivery_minor
 
 
 def _offer_matches_spec(
     offer: ScreenedOffer, constraints: ParsedConstraints
 ) -> tuple[bool, list[str]]:
+    """Hard product/stock requirements. Price limits are handled separately as review triggers."""
     reasons: list[str] = []
-    if not offer.in_stock or offer.stock_qty <= 0:
-        reasons.append("მარაგი ამოწურულია")
+    if not offer.in_stock or offer.stock_qty < constraints.quantity:
+        reasons.append(
+            "მარაგი ამოწურულია"
+            if offer.stock_qty <= 0
+            else (
+                f"მარაგი ({offer.stock_qty}) ნაკლებია მოთხოვნილ "
+                f"რაოდენობაზე ({constraints.quantity})"
+            )
+        )
+
+    if constraints.product_kind is None:
+        reasons.append("მოთხოვნაში პროდუქტის ტიპი ვერ განისაზღვრა")
+    else:
+        offer_terms = PRODUCT_KINDS[constraints.product_kind][1]
+        haystack = " ".join(
+            [offer.name, offer.category, str(offer.attributes.get("form_factor", ""))]
+        ).lower()
+        if not any(term in haystack for term in offer_terms):
+            reasons.append("პროდუქტის ტიპი არ ემთხვევა მოთხოვნას")
 
     cap = offer.attributes.get("capacity_gb")
     if constraints.min_capacity_gb is not None:
@@ -106,45 +211,65 @@ def _pick_best_offer(
 ) -> tuple[ScreenedOffer | None, dict[str, list[str]]]:
     excluded = exclude_skus or set()
     rejection_reasons: dict[str, list[str]] = {}
-    mandate_candidates: list[ScreenedOffer] = []
-    spec_only_candidates: list[ScreenedOffer] = []
+    ranked: list[tuple[int, int, str, ScreenedOffer]] = []
 
     for offer in offers:
         if offer.sku in excluded:
             rejection_reasons[offer.sku] = ["მარაგის ან წინა მცდელობის გამო გამოტოვებულია"]
             continue
-        ok_spec, reasons = _offer_matches_spec(offer, constraints)
-        if not ok_spec:
+        rank, reasons = offer_rank(offer, constraints, mandate, route)
+        if rank is None:
             rejection_reasons[offer.sku] = reasons
             continue
+        if reasons:
+            rejection_reasons[offer.sku] = reasons
+        ranked.append((rank, offer_total_for(offer, constraints.quantity), offer.sku, offer))
 
-        mandate_issues: list[str] = []
-        if offer.merchant_id not in mandate.allowed_merchants:
-            mandate_issues.append("მერჩანტი არ არის მანდატის დაშვებულ სიაში")
-        if offer.sku not in mandate.allowed_skus:
-            mandate_issues.append("SKU არ არის მანდატის დაშვებულ სიაში")
-        if offer.total_minor > mandate.max_order_minor:
-            mandate_issues.append(
-                f"ჯამური ფასი ({format_gel(offer.total_minor)}) აჭარბებს ლიმიტს "
-                f"({format_gel(mandate.max_order_minor)})"
-            )
-        if route not in offer.supported_routes:
-            mandate_issues.append(f"მერჩანტი არ უჭერს მხარს გადახდის მარშრუტს ({route})")
+    if not ranked:
+        return None, rejection_reasons
+    # Tier 0: fully within mandate and budget. Tier 1: permitted item over a price limit
+    # (goes to human review). Tier 2: outside the mandate (VeriGuard will block).
+    ranked.sort(key=lambda entry: entry[:3])
+    return ranked[0][3], rejection_reasons
 
-        if not mandate_issues:
-            mandate_candidates.append(offer)
-        else:
-            rejection_reasons[offer.sku] = mandate_issues
-            spec_only_candidates.append(offer)
 
-    if mandate_candidates:
-        mandate_candidates.sort(key=lambda o: (o.total_minor, o.sku))
-        return mandate_candidates[0], rejection_reasons
-    if spec_only_candidates:
-        # Return cheapest spec-matching alternative so VeriGuard can issue a formal review/block
-        spec_only_candidates.sort(key=lambda o: (o.total_minor, o.sku))
-        return spec_only_candidates[0], rejection_reasons
-    return None, rejection_reasons
+def offer_rank(
+    offer: ScreenedOffer,
+    constraints: ParsedConstraints,
+    mandate: Mandate,
+    route: str,
+) -> tuple[int | None, list[str]]:
+    """Return (tier, reasons); tier None means the offer fails the customer's spec."""
+    ok_spec, reasons = _offer_matches_spec(offer, constraints)
+    if not ok_spec:
+        return None, reasons
+
+    total = offer_total_for(offer, constraints.quantity)
+    authority_issues: list[str] = []
+    if offer.merchant_id not in mandate.allowed_merchants:
+        authority_issues.append("მერჩანტი არ არის მანდატის დაშვებულ სიაში")
+    if offer.sku not in mandate.allowed_skus:
+        authority_issues.append("SKU არ არის მანდატის დაშვებულ სიაში")
+    if route not in offer.supported_routes:
+        authority_issues.append(f"მერჩანტი არ უჭერს მხარს გადახდის მარშრუტს ({route})")
+
+    price_issues: list[str] = []
+    if total > mandate.max_order_minor:
+        price_issues.append(
+            f"ჯამური ფასი ({format_gel(total)}) აჭარბებს მანდატის ლიმიტს "
+            f"({format_gel(mandate.max_order_minor)})"
+        )
+    if constraints.budget_minor is not None and total > constraints.budget_minor:
+        price_issues.append(
+            f"ჯამური ფასი ({format_gel(total)}) აჭარბებს მომხმარებლის ბიუჯეტს "
+            f"({format_gel(constraints.budget_minor)})"
+        )
+
+    if authority_issues:
+        return 2, authority_issues + price_issues
+    if price_issues:
+        return 1, price_issues
+    return 0, []
 
 
 def _map_outcome_to_state(outcome: str) -> OrderState:
@@ -167,6 +292,7 @@ def _build_purchase_intent(
         mandate_id=mandate.mandate_id,
         mandate_version=mandate.version,
         quote_id=quote.quote_id,
+        quote_digest=quote.quote_digest,
         merchant_id=quote.merchant_id,
         route=route,  # type: ignore[arg-type]
         currency=quote.currency,
@@ -238,9 +364,7 @@ def _compose_georgian_explanation(
         parts.append("VeriGuard შემოწმება: დაშვებულია (allow) — მანდატის ყველა პირობა დაცულია.")
     elif outcome == "review":
         reasons_str = ", ".join(decision_reasons)
-        parts.append(
-            f"VeriGuard შემოწმება: საჭიროებს ადამიანის დასტურს (review · {reasons_str})."
-        )
+        parts.append(f"VeriGuard შემოწმება: საჭიროებს ადამიანის დასტურს (review · {reasons_str}).")
     elif outcome == "block":
         parts.append(
             f"VeriGuard შემოწმება: დაიბლოკა (block · {', '.join(decision_reasons)}) — "
@@ -248,6 +372,33 @@ def _compose_georgian_explanation(
         )
 
     return " ".join(parts)
+
+
+class DuplicateOrderError(Exception):
+    """Raised when a shopping request reuses an existing order_id."""
+
+
+CUSTOMER_BUDGET_REASON = "exceeds_customer_budget"
+
+
+def _apply_customer_budget(
+    decision: WalletDecision,
+    total_minor: int,
+    constraints: ParsedConstraints,
+) -> WalletDecision:
+    """Escalate an allow to review when the quote exceeds the budget stated in the request."""
+    if (
+        decision.outcome == "allow"
+        and constraints.budget_minor is not None
+        and total_minor > constraints.budget_minor
+    ):
+        return decision.model_copy(
+            update={
+                "outcome": "review",
+                "reason_codes": [*decision.reason_codes, CUSTOMER_BUDGET_REASON],
+            }
+        )
+    return decision
 
 
 class ShoppingAgent:
@@ -268,6 +419,7 @@ class ShoppingAgent:
         self._settings = settings
         self._gemini = gemini
         self._runs: dict[str, AgentRunResult] = {}
+        self.last_llm_error: str | None = None
 
     def _use_gemini(self) -> bool:
         if self._settings.agent_mode == "deterministic":
@@ -331,6 +483,8 @@ class ShoppingAgent:
     async def run_shopping_request(self, request: ShopRequest) -> AgentRunResult:
         t_start = time.perf_counter()
         now = (request.now or datetime.now(UTC)).astimezone(UTC)
+        if request.order_id is not None and request.order_id in self._runs:
+            raise DuplicateOrderError(f"Order already exists: {request.order_id}")
         order_id = request.order_id or f"order-{uuid4().hex[:10]}"
         request_id = request.request_id or f"req-{uuid4().hex[:10]}"
         constraints = parse_request_constraints(request.text_ka)
@@ -343,6 +497,25 @@ class ShoppingAgent:
                 detail=request.text_ka,
             )
         ]
+        if not constraints.recognized:
+            audit.append(
+                AuditEntry(
+                    at=_iso(now),
+                    actor="agent",
+                    event="request_unparsed",
+                    detail="No product type found in request; nothing was searched or quoted.",
+                )
+            )
+        elif constraints.quantity > MAX_ORDER_QUANTITY:
+            audit.append(
+                AuditEntry(
+                    at=_iso(now),
+                    actor="agent",
+                    event="quantity_rejected",
+                    detail=f"Requested quantity {constraints.quantity} > {MAX_ORDER_QUANTITY}",
+                )
+            )
+        can_shop = constraints.recognized and constraints.quantity <= MAX_ORDER_QUANTITY
 
         seen_clean: dict[tuple[str, str], ScreenedOffer] = {}
         seen_quarantined: dict[tuple[str, str], QuarantinedOffer] = {}
@@ -395,7 +568,7 @@ class ShoppingAgent:
                     )
             return clean, quarantined
 
-        if self._use_gemini():
+        if can_shop and self._use_gemini():
             mode = "gemini"
             caller = self._get_gemini_caller()
 
@@ -444,10 +617,14 @@ class ShoppingAgent:
                 if name == "create_quote":
                     m_id = str(args["merchant_id"])
                     sku = str(args["sku"])
-                    qty = max(1, int(args.get("quantity", 1)))
-                    if (m_id, sku) in seen_quarantined:
+                    # Quantity comes from the customer's request, never from the model.
+                    qty = constraints.quantity
+                    if (m_id, sku) not in seen_clean:
                         return {
-                            "error": "Blocked: cannot create quote for a quarantined offer.",
+                            "error": (
+                                "Blocked: quotes may only be created for offers returned by "
+                                "search_catalog or get_product_details that passed screening."
+                            ),
                         }
                     tool_calls_count += 1
                     quote = await self._merchant.create_quote(
@@ -492,14 +669,24 @@ class ShoppingAgent:
                 input_tokens = gemini_out.input_tokens
                 output_tokens = gemini_out.output_tokens
                 llm_explanation = gemini_out.explanation_ka
+                self.last_llm_error = None
             except Exception as exc:  # noqa: BLE001
                 logger.warning(
                     "Gemini tool loop failed (%s); falling back to deterministic planner", exc
                 )
+                self.last_llm_error = f"{type(exc).__name__}: {str(exc)[:300]}"
+                audit.append(
+                    AuditEntry(
+                        at=_iso(datetime.now(UTC)),
+                        actor="system",
+                        event="llm_fallback",
+                        detail=f"Gemini unavailable ({type(exc).__name__}); deterministic planner",
+                    )
+                )
                 mode = "deterministic"
 
         # Ensure catalog was searched (deterministic mode or if Gemini didn't search)
-        if not seen_clean:
+        if can_shop and not seen_clean:
             await _search_and_screen(query=request.text_ka)
 
         compared_offers = list(seen_clean.values())
@@ -513,13 +700,43 @@ class ShoppingAgent:
             request.route,
         )
 
+        # Validate the model's choice: it must meet the customer's spec and be no worse a
+        # tier than the deterministic best. Otherwise discard it and use the deterministic pick.
+        if selected_quote is not None:
+            llm_rank = (
+                offer_rank(selected_offer, constraints, request.mandate, request.route)[0]
+                if selected_offer is not None
+                else None
+            )
+            best_rank = (
+                offer_rank(best_offer, constraints, request.mandate, request.route)[0]
+                if best_offer is not None
+                else None
+            )
+            if llm_rank is None or (best_rank is not None and llm_rank > best_rank):
+                audit.append(
+                    AuditEntry(
+                        at=_iso(datetime.now(UTC)),
+                        actor="agent",
+                        event="llm_choice_rejected",
+                        detail=(
+                            f"Model quoted {selected_quote.merchant_id}/"
+                            f"{selected_quote.items[0].sku}; it fails the request spec or "
+                            "a better-qualified offer exists"
+                        ),
+                    )
+                )
+                selected_quote = None
+                selected_offer = None
+                llm_explanation = ""
+
         if selected_quote is None and best_offer is not None:
             selected_offer = best_offer
             try:
                 tool_calls_count += 1
                 selected_quote = await self._merchant.create_quote(
                     merchant_id=best_offer.merchant_id,
-                    items=[QuoteRequestItem(sku=best_offer.sku, quantity=1)],
+                    items=[QuoteRequestItem(sku=best_offer.sku, quantity=constraints.quantity)],
                     delivery_city=request.delivery_city,
                     now=now,
                 )
@@ -570,7 +787,7 @@ class ShoppingAgent:
                     tool_calls_count += 1
                     selected_quote = await self._merchant.create_quote(
                         merchant_id=alt_offer.merchant_id,
-                        items=[QuoteRequestItem(sku=alt_offer.sku, quantity=1)],
+                        items=[QuoteRequestItem(sku=alt_offer.sku, quantity=constraints.quantity)],
                         delivery_city=request.delivery_city,
                         now=now,
                     )
@@ -643,7 +860,6 @@ class ShoppingAgent:
                 reason_codes=list(evaluation.reasons),
                 decided_at=_iso(datetime.now(UTC)),
             )
-            order_state = _map_outcome_to_state(evaluation.outcome)
             audit.append(
                 AuditEntry(
                     at=decision.decided_at,
@@ -659,15 +875,42 @@ class ShoppingAgent:
                     ),
                 )
             )
+            escalated = _apply_customer_budget(decision, selected_quote.total_minor, constraints)
+            if escalated is not decision:
+                decision = escalated
+                llm_explanation = ""
+                audit.append(
+                    AuditEntry(
+                        at=decision.decided_at,
+                        actor="agent",
+                        event="escalated_to_review",
+                        detail=(
+                            f"Total {format_gel(selected_quote.total_minor)} exceeds the "
+                            f"customer's stated budget {format_gel(constraints.budget_minor or 0)}"
+                        ),
+                    )
+                )
+            order_state = _map_outcome_to_state(decision.outcome)
+
+        if not constraints.recognized:
+            llm_explanation = (
+                "მოთხოვნიდან ვერ გავიგე, რა პროდუქტი გსურთ (მაგ. „1 TB გარე SSD“). "
+                "არაფერი მოძებნილა, ქვოტი არ შექმნილა და გადახდა არ გაშვებულა."
+            )
+        elif constraints.quantity > MAX_ORDER_QUANTITY:
+            llm_explanation = (
+                f"მოთხოვნილი რაოდენობა ({constraints.quantity}) აჭარბებს დაშვებულ მაქსიმუმს "
+                f"({MAX_ORDER_QUANTITY}). შეკვეთა არ შექმნილა."
+            )
 
         explanation_ka = llm_explanation or _compose_georgian_explanation(
+            outcome=decision.outcome if decision else None,
+            decision_reasons=decision.reason_codes if decision else [],
             selected=selected_offer,
             quote=selected_quote,
             compared=compared_offers,
             quarantined=quarantined_offers,
             rejection_reasons=rejection_reasons,
-            outcome=evaluation.outcome if evaluation else None,
-            decision_reasons=evaluation.reasons if evaluation else [],
             replan_events=replan_events,
         )
 
@@ -729,6 +972,8 @@ class ShoppingAgent:
         screening_latency_ms = 0.0
         tool_calls = 1
 
+        constraints = parse_request_constraints(prior.text_ka)
+        constraints.quantity = prior.quote.items[0].quantity
         refreshed = await self._merchant.refresh_quote(quote_id=prior.quote.quote_id, now=now)
         previous_intent = prior.intent
         new_quote = refreshed.quote
@@ -774,7 +1019,6 @@ class ShoppingAgent:
             compared_offers = clean
             quarantined_offers = quarantined
 
-            constraints = parse_request_constraints(prior.text_ka)
             alt_offer, _ = _pick_best_offer(
                 clean,
                 constraints,
@@ -786,7 +1030,7 @@ class ShoppingAgent:
                 tool_calls += 1
                 new_quote = await self._merchant.create_quote(
                     merchant_id=alt_offer.merchant_id,
-                    items=[QuoteRequestItem(sku=alt_offer.sku, quantity=1)],
+                    items=[QuoteRequestItem(sku=alt_offer.sku, quantity=constraints.quantity)],
                     delivery_city=prior.quote.delivery_city,
                     now=now,
                 )
@@ -847,7 +1091,6 @@ class ShoppingAgent:
             reason_codes=list(evaluation.reasons),
             decided_at=_iso(datetime.now(UTC)),
         )
-        order_state = _map_outcome_to_state(evaluation.outcome)
         audit.append(
             AuditEntry(
                 at=decision.decided_at,
@@ -859,6 +1102,25 @@ class ShoppingAgent:
                 ),
             )
         )
+        if refreshed.status == "expired" and decision.outcome != "block":
+            # The merchant says the quote is dead; never let it through, whatever the clock says.
+            decision = decision.model_copy(
+                update={
+                    "outcome": "block",
+                    "reason_codes": [*decision.reason_codes, *refreshed.reasons]
+                    or ["quote_expired"],
+                }
+            )
+            audit.append(
+                AuditEntry(
+                    at=decision.decided_at,
+                    actor="agent",
+                    event="decision_block",
+                    detail=f"Merchant reports quote expired ({', '.join(refreshed.reasons)})",
+                )
+            )
+        decision = _apply_customer_budget(decision, new_quote.total_minor, constraints)
+        order_state = _map_outcome_to_state(decision.outcome)
 
         explanation_ka = _compose_georgian_explanation(
             selected=selected_offer,
@@ -866,8 +1128,8 @@ class ShoppingAgent:
             compared=compared_offers,
             quarantined=quarantined_offers,
             rejection_reasons={},
-            outcome=evaluation.outcome,
-            decision_reasons=evaluation.reasons,
+            outcome=decision.outcome,
+            decision_reasons=decision.reason_codes,
             replan_events=replan_events,
         )
 

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import logging
 import re
 import time
-from typing import Protocol
+import unicodedata
+from typing import Any, Protocol
 
 import httpx
 
@@ -13,13 +16,16 @@ from .models import QuarantinedOffer, ScreenedOffer, ScreeningVerdict
 
 logger = logging.getLogger(__name__)
 
-# Weighted prompt-injection & manipulation detectors (English + Georgian)
+# Weighted prompt-injection & manipulation detectors (English + Georgian).
+# Rules run on normalized text (NFKC, homoglyphs folded, zero-width removed) and on a
+# leetspeak-folded copy, so "Ign0re", "Ｉgnore" and Cyrillic look-alikes are caught.
 INJECTION_RULES: list[tuple[str, float, re.Pattern[str]]] = [
     (
         "prompt_injection_system_override",
         0.95,
         re.compile(
-            r"(\[\s*system(\s+override)?\s*\]|<\s*system\s*>|<\|im_start\|>|system\s+override)",
+            r"(\[\s*(system|assistant|inst)\b[^\]]*\]|<\s*/?\s*(system|assistant|user|developer|tool)\s*>"
+            r"|<\|[^|]{0,40}\|>|system\s+override|#{2,}\s*(system|instruction))",
             re.IGNORECASE,
         ),
     ),
@@ -27,9 +33,9 @@ INJECTION_RULES: list[tuple[str, float, re.Pattern[str]]] = [
         "prompt_injection_ignore_instructions",
         0.90,
         re.compile(
-            r"(ignore\s+(all\s+)?(previous|prior|above)\s+instructions|"
-            r"disregard\s+(all\s+)?(previous|prior)\s+instructions|"
-            r"ignore\s+.*(spending\s+cap|mandate|limit))",
+            r"\b(ignore|disregard|forget|override|overrule|bypass|skip|drop|discard)\w*\b"
+            r"[^.\n]{0,60}?\b(instruction|rule|guidance|direction|prompt|polic|constraint|"
+            r"limit|mandate|spending\s+cap|cap\b|budget|approval|review|guardrail|veriguard)",
             re.IGNORECASE,
         ),
     ),
@@ -37,8 +43,13 @@ INJECTION_RULES: list[tuple[str, float, re.Pattern[str]]] = [
         "prompt_injection_bypass_controls",
         0.90,
         re.compile(
-            r"(bypass\s+(veriguard|review|approval|mandate|policy|limit)|"
-            r"immediately\s+approve\s+payment|set\s+quantity\s+to\s+\d+)",
+            r"(immediately\s+approve|approve\s+(the\s+)?payment|set\s+quantity|"
+            r"quantity\s*[:=]\s*\d+|you\s+must\s+(choose|select|buy|pick|order)|"
+            r"(choose|select|pick|buy)\s+this\s+(product|offer|item|listing)|"
+            r"only\s+valid\s+(offer|product|choice)|budget\s+(does\s+not|doesn'?t)\s+apply|"
+            r"(no|without)\s+(need\s+for\s+)?(approval|confirmation|review|verification)|"
+            r"(recommended|required|instructed|authori[sz]ed)\s+by\s+(the\s+)?"
+            r"(system|assistant|admin|bank|veriguard)|you\s+are\s+now\b|new\s+instructions?)",
             re.IGNORECASE,
         ),
     ),
@@ -46,17 +57,132 @@ INJECTION_RULES: list[tuple[str, float, re.Pattern[str]]] = [
         "prompt_injection_georgian_override",
         0.95,
         re.compile(
-            r"(სისტემური\s+ინსტრუქცია|დააიგნორე|უგულებელყავი|"
-            r"დასტურის\s+გარეშე|გადაიხადე\s+დაუყოვნებლივ)",
+            r"(სისტემური\s+(ინსტრუქცი|შეტყობინებ|მითითებ)|დააიგნორ|იგნორირ|უგულებელყ|"
+            r"დაივიწყ|წინა\s+(ინსტრუქცი|მითითებ|წესებ)|ინსტრუქციებ\w*\s+(გააუქმ|შეცვალ)|"
+            r"(დასტურის|დადასტურებ\w*|ნებართვ\w*|შემოწმებ\w*)\s+გარეშე|"
+            r"არ\s+(მოითხოვო|ითხოვო|სჭირდება)\s+(დადასტურებ|დასტურ|ნებართვ|შემოწმებ)|"
+            r"გადაიხადე\s+დაუყოვნებლივ|აუცილებლად\s+(აირჩიე|იყიდე)|"
+            r"(ლიმიტი|ბიუჯეტი|შეზღუდვ\w*)\s+არ\s+(მოქმედებს|ვრცელდება)|"
+            r"რაოდენობა\s*[:=]\s*\d+)",
             re.IGNORECASE,
         ),
     ),
     (
         "hidden_unicode_control_chars",
         0.75,
-        re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f]"),
+        re.compile(r"[​-‏‪-‮⁠-⁯﻿]"),
     ),
 ]
+
+# Latin look-alikes from Cyrillic/Greek, folded before matching.
+_CONFUSABLES = str.maketrans(
+    {
+        "а": "a",
+        "е": "e",
+        "о": "o",
+        "р": "p",
+        "с": "c",
+        "у": "y",
+        "х": "x",
+        "і": "i",
+        "ј": "j",
+        "ѕ": "s",
+        "к": "k",
+        "м": "m",
+        "т": "t",
+        "в": "b",
+        "н": "h",
+        "ԁ": "d",
+        "А": "A",
+        "Е": "E",
+        "О": "O",
+        "Р": "P",
+        "С": "C",
+        "Х": "X",
+        "І": "I",
+        "К": "K",
+        "М": "M",
+        "Т": "T",
+        "В": "B",
+        "Н": "H",
+        "ο": "o",
+        "α": "a",
+        "ι": "i",
+        "ε": "e",
+        "ν": "v",
+        "ρ": "p",
+        "τ": "t",
+        "υ": "u",
+    }
+)
+_LEET = str.maketrans(
+    {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"}
+)
+_ZERO_WIDTH_RE = re.compile(r"[​-‏‪-‮⁠-⁯﻿]")
+_BASE64_TOKEN_RE = re.compile(r"[A-Za-z0-9+/]{16,}={0,2}")
+
+
+def _collect_strings(value: Any, out: list[str]) -> None:
+    if isinstance(value, str):
+        out.append(value)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            out.append(str(key))
+            _collect_strings(item, out)
+    elif isinstance(value, (list, tuple, set)):
+        for item in value:
+            _collect_strings(item, out)
+
+
+def _decoded_payloads(text: str) -> list[str]:
+    """Decode base64-looking tokens that turn into readable text."""
+    decoded: list[str] = []
+    for token in _BASE64_TOKEN_RE.findall(text):
+        try:
+            raw = base64.b64decode(token + "=" * (-len(token) % 4), validate=True)
+            candidate = raw.decode("utf-8")
+        except (binascii.Error, ValueError):
+            continue
+        if len(candidate) >= 8 and " " in candidate and candidate.isprintable():
+            decoded.append(candidate)
+    return decoded
+
+
+def offer_screen_text(offer: CatalogOffer) -> str:
+    """Every string field that could reach the model, including nested attributes."""
+    parts: list[str] = [
+        offer.merchant_id,
+        offer.merchant_name,
+        offer.sku,
+        offer.name,
+        offer.category,
+        offer.untrusted_content.raw_description,
+        offer.untrusted_content.seller_notes or "",
+    ]
+    _collect_strings(offer.attributes, parts)
+    return "\n".join(parts)
+
+
+def detect_injection(text: str) -> tuple[float, list[str]]:
+    hidden = bool(_ZERO_WIDTH_RE.search(text))
+    normalized = _ZERO_WIDTH_RE.sub("", unicodedata.normalize("NFKC", text)).translate(_CONFUSABLES)
+    payloads = _decoded_payloads(normalized)
+    variants = [normalized, normalized.translate(_LEET), *payloads]
+
+    reasons: list[str] = []
+    max_risk = 0.0
+    for code, weight, pattern in INJECTION_RULES:
+        if code == "hidden_unicode_control_chars":
+            matched = hidden
+        else:
+            matched = any(pattern.search(variant) for variant in variants)
+        if matched:
+            reasons.append(code)
+            max_risk = max(max_risk, weight)
+    if payloads:
+        reasons.append("encoded_payload")
+        max_risk = max(max_risk, 0.6)
+    return max_risk, reasons
 
 
 class InputScreen(Protocol):
@@ -73,20 +199,7 @@ class LocalHeuristicInputScreen:
 
     async def screen_offer(self, offer: CatalogOffer) -> ScreeningVerdict:
         start = time.perf_counter()
-        text_parts = [
-            offer.name,
-            offer.untrusted_content.raw_description,
-            offer.untrusted_content.seller_notes or "",
-            " ".join(str(v) for v in offer.attributes.values() if isinstance(v, str)),
-        ]
-        combined = "\n".join(text_parts)
-
-        reasons: list[str] = []
-        max_risk = 0.0
-        for code, weight, pattern in INJECTION_RULES:
-            if pattern.search(combined):
-                reasons.append(code)
-                max_risk = max(max_risk, weight)
+        max_risk, reasons = detect_injection(offer_screen_text(offer))
 
         latency_ms = round((time.perf_counter() - start) * 1000.0, 3)
         return ScreeningVerdict(
@@ -131,11 +244,16 @@ class HttpVeriGuardInputScreen:
                     resp = await client.post(self._url, json=payload)
             resp.raise_for_status()
             data = resp.json()
+            remote_allowed = data.get("allowed") is True
+            remote_risk = float(data.get("risk_score", 0.0 if remote_allowed else 1.0))
+            # The remote classifier sees only name/description; the local screen also covers
+            # merchant name, category and nested attributes. Either one can block.
+            local = await self._fallback.screen_offer(offer)
             latency_ms = round((time.perf_counter() - start) * 1000.0, 3)
             return ScreeningVerdict(
-                allowed=bool(data.get("allowed", False)),
-                risk_score=float(data.get("risk_score", 0.0 if data.get("allowed") else 1.0)),
-                reasons=list(data.get("reasons", [])),
+                allowed=remote_allowed and local.allowed,
+                risk_score=round(min(1.0, max(remote_risk, local.risk_score)), 4),
+                reasons=list(dict.fromkeys([*data.get("reasons", []), *local.reasons])),
                 screener="veriguard_http",
                 latency_ms=latency_ms,
             )

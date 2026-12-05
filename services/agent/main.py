@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .clients import HttpVeriGuardClient, McpHttpMerchantClient
 from .models import AgentRunResult, RecheckRequest, ShopRequest
-from .planner import ShoppingAgent
+from .planner import DuplicateOrderError, ShoppingAgent
 from .screening import HttpVeriGuardInputScreen, InputScreen, LocalHeuristicInputScreen
 from .settings import AgentSettings
 from .settings import settings as default_settings
@@ -85,17 +85,30 @@ def create_app(
             "merchant_mcp_url": cfg.merchant_mcp_url,
             "veriguard_base_url": cfg.veriguard_base_url,
             "veriguard_screen_configured": bool(cfg.veriguard_screen_url),
+            "gemini_last_error": active_agent.last_llm_error,
+            "client_clock_allowed": cfg.agent_allow_client_clock,
         }
+
+    def _reject_client_clock(now: object) -> None:
+        if now is not None and not cfg.agent_allow_client_clock:
+            raise HTTPException(
+                status_code=400,
+                detail="'now' override is disabled (set AGENT_ALLOW_CLIENT_CLOCK=true for demos).",
+            )
 
     @application.post("/v1/agent/shop", response_model=AgentRunResult)
     async def shop(request: ShopRequest) -> AgentRunResult:
+        _reject_client_clock(request.now)
         try:
             return await active_agent.run_shopping_request(request)
+        except DuplicateOrderError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     @application.post("/v1/agent/recheck", response_model=AgentRunResult)
     async def recheck(request: RecheckRequest) -> AgentRunResult:
+        _reject_client_clock(request.now)
         try:
             return await active_agent.recheck_order(request)
         except KeyError as exc:

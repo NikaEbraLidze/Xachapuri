@@ -110,13 +110,13 @@ class AgentRunMetrics(StrictModel):
 
 
 class ShopRequest(StrictModel):
-    text_ka: str = Field(min_length=1)
+    text_ka: str = Field(min_length=1, max_length=2000)
     mandate: Mandate
     route: PaymentRoute = "flitt"
     delivery_city: str = Field(default="Tbilisi", min_length=1)
     include_public_api: bool = False
-    order_id: str | None = None
-    request_id: str | None = None
+    order_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    request_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,64}$")
     now: datetime | None = None
 
 

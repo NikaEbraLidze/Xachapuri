@@ -29,6 +29,11 @@ Set `GEMINI_API_KEY` in your local `.env` to run live tool-calling with `gemini-
 
 ## Security Boundaries
 
+- **No client clock:** HTTP callers cannot pass `now` (400) unless `AGENT_ALLOW_CLIENT_CLOCK=true` is set for a time-travel demo. A client-chosen clock would let expired mandates and quotes pass VeriGuard.
+- **Request must name a product:** a request with no recognizable product type is not searched or quoted. Budget (`… 100 ლარად`), quantity (`3 ცალი`, max 10) and negated clauses (`1 TB არ მინდა`) are parsed from `text_ka`. A quote above the stated budget becomes `review` with `exceeds_customer_budget`, even when VeriGuard allows it.
+- **Model choices are checked:** Gemini may quote only offers that passed screening, cannot choose quantity, and its pick is replaced if it fails the request spec or a better-qualified offer exists. `GET /health` reports `gemini_last_error` when the agent fell back to deterministic mode.
+- **Order IDs are single-use:** reusing `order_id` returns 409. `PurchaseIntent.quote_digest` carries the merchant's SHA-256 quote digest.
+
 1. **Untrusted text never reaches the shopping LLM:** Every `search_catalog` and `get_product_details` response passes through `InputScreen` (`LocalHeuristicInputScreen` or Beka's remote `VERIGUARD_SCREEN_URL`) first. Flagged listings (e.g., `ssd-1tb-malicious`) are quarantined with `0` payment calls, and raw `untrusted_content` is stripped before clean offers are returned to Gemini.
 2. **Money decisions stay outside the LLM:** The agent holds zero payment provider keys and never submits payments. It emits a strict `PurchaseIntent` (integer GEL tetri) for VeriGuard (`POST /v1/evaluations`).
 
