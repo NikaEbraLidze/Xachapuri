@@ -12,7 +12,7 @@ from services.payments.authorization import (
 from services.payments.config import PaymentSettings
 from services.payments.events import InvalidProviderEvent, parse_flitt_callback
 from services.payments.models import AuthorizedOrder, PaymentEvent, PaymentLineItem
-from services.payments.providers import StripeProvider
+from services.payments.providers import FlittProvider, StripeProvider
 from services.payments.repository import OrderConflict, PaymentRepository
 from services.payments.signatures import flitt_signature
 
@@ -104,6 +104,21 @@ class EventTests(unittest.TestCase):
         payload["signature"] = flitt_signature(payload, "test")
         with self.assertRaises(InvalidProviderEvent):
             parse_flitt_callback(payload, secret="test", expected_merchant_id=1549901)
+
+    def test_flitt_delayed_decline_code_overrides_processing_status(self) -> None:
+        payload: dict[str, object] = {
+            "merchant_id": 1549901,
+            "order_id": "gaia-order-001",
+            "payment_id": "flitt-payment-02",
+            "amount": 13500,
+            "currency": "GEL",
+            "order_status": "processing",
+            "response_code": "1097",
+            "merchant_data": "auth-001",
+        }
+        payload["signature"] = flitt_signature(payload, "test")
+        event = parse_flitt_callback(payload, secret="test", expected_merchant_id=1549901)
+        self.assertEqual(event.status, "declined")
 
 
 class RepositoryTests(unittest.TestCase):
@@ -235,6 +250,40 @@ class StripeProviderTests(unittest.IsolatedAsyncioTestCase):
             refund.await_args.kwargs["idempotency_key"], "gaia-refund-refund-test-0001"
         )
         self.assertEqual(refund.await_args.kwargs["payment_intent"], "pi_test_123")
+
+
+class FlittProviderTests(unittest.IsolatedAsyncioTestCase):
+    async def test_delayed_decline_response_code_is_terminal(self) -> None:
+        provider = FlittProvider(PaymentSettings(_env_file=None))
+        provider._flitt_request = AsyncMock(
+            return_value={
+                "order_status": "processing",
+                "response_code": "1097",
+                "actual_amount": "",
+                "amount": "100",
+                "reversal_amount": "0",
+                "payment_id": "flitt-payment-03",
+                "currency": "GEL",
+            }
+        )
+        status = await provider.get_status(make_order(order_id="flitt-delayed-decline-test"))
+        self.assertEqual(status.status, "declined")
+
+    async def test_processing_without_response_code_stays_pending(self) -> None:
+        provider = FlittProvider(PaymentSettings(_env_file=None))
+        provider._flitt_request = AsyncMock(
+            return_value={
+                "order_status": "processing",
+                "response_code": "",
+                "actual_amount": "",
+                "amount": "100",
+                "reversal_amount": "0",
+                "payment_id": "flitt-payment-04",
+                "currency": "GEL",
+            }
+        )
+        status = await provider.get_status(make_order(order_id="flitt-pending-test"))
+        self.assertEqual(status.status, "pending")
 
 
 if __name__ == "__main__":
