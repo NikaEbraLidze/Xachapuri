@@ -1,0 +1,25 @@
+{
+  "mandate": {
+    "mandate_id": "mandate-demo-001",
+    "version": 1,
+    "allowed_merchants": ["geotech-demo"],
+    "allowed_skus": ["ssd-1tb-demo"],
+    "max_order_minor": 15000,
+    "currency": "GEL",
+    "expires_at": "2027-12-31T23:59:59Z"
+  },
+  "intent": {
+    "order_id": "order-demo-001",
+    "mandate_id": "mandate-demo-001",
+    "mandate_version": 1,
+    "quote_id": "quote-demo-001",
+    "merchant_id": "geotech-demo",
+    "route": "flitt",
+    "currency": "GEL",
+    "items": [{"sku": "ssd-1tb-demo", "name": "External SSD 1 TB", "quantity": 1, "unit_price_minor": 13000}],
+    "delivery_minor": 500,
+    "total_minor": 13500,
+    "quote_expires_at": "2027-12-30T23:59:59Z"
+  },
+  "now": "2026-12-05T12:00:00Z"
+}

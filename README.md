@@ -2,7 +2,21 @@
 
 GAIA is a two-day hackathon project for delegated shopping at Georgian tech shops. A customer tells an agent what to buy and how much to spend. The agent compares offers. An independent service called **VeriGuard** checks the proposed purchase before a payment adapter can act. The customer can review an exception, revoke permission, and follow an order through payment or refund.
 
-**Project status:** Planning and team handoff. This repository starts with the development plan. The application, payment adapters, trained classifier, and Solana program are planned deliverables. Setup commands and verified receipts belong here as each integration becomes runnable.
+**Project status:** Initial scaffold. The shared order contract, example SSD orders, environment profile validation, and deterministic VeriGuard evaluation endpoint are in place. Payment adapters, persistent mandates, trained classifier, wallet UI, shopping agent, and Solana program are still to be built.
+
+## Run the starter gatekeeper
+
+Requirements: Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
+
+```powershell
+Copy-Item .env.example .env
+uv sync
+uv run uvicorn services.gatekeeper.main:app --reload
+```
+
+Open `http://127.0.0.1:8000/docs` to inspect the API. `GET /health` checks that it is running. `GET /v1/profile` reports the selected demo profile. Send the clean fixture to `POST /v1/evaluations` to see an `allow` policy result. Send the changed-quote fixture to see `review` with `order_over_limit`.
+
+This endpoint evaluates example data only. Its `allow` outcome does not issue payment authority, reserve a budget, or submit a checkout.
 
 ## Who uses it
 
@@ -34,7 +48,7 @@ Each person owns a component, its tests, and the evidence for their part of the 
 | **4 · Flitt and Stripe payments** | Both card adapters in `services/payments/`. Own checkout, test authentication, verified callbacks, status lookup, refunds, and reconciliation. | Use an approved order fixture and each provider's test environment. Exercise a decline, duplicate callback, and lost response. | One receipt format for both providers, evidence of a test purchase on each, and verified decline and refund handling. |
 | **5 · Solana permissions and payments** | Devnet program and client in `solana/`. Own signed mandates, revocation, program-controlled token vault, test mint, transfers, and receipt verification. | Use a funded test wallet, a test merchant, and sample orders. Try an allowed transfer, an over-limit transfer, and an order after revocation. | One verified transfer and proof the rejected orders moved no tokens. Provide the mandate status and receipt through the shared interface. |
 
-Suggested assignment: the B2B2C positioning author is a natural fit for Person 1, the classifier author for Person 3, and the teammate with Solana experience for Person 5. Assign the remaining two by experience with agents and payment APIs.
+Current assignments: Mariam owns Person 1, Nika owns Person 2, Beka owns Person 3, Rohan owns Person 4, and Ibrahim owns Person 5.
 
 ## First-hour agreement
 
