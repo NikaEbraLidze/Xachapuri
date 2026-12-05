@@ -1,8 +1,10 @@
+import { useLanguage } from "../i18n";
 import { restoreMandate, revokeMandate, useWallet } from "../store";
 import { formatMinor } from "../money";
 import { IconMandate, IconRevoke } from "../components/Icons";
 
 export function MandateView() {
+  const { t } = useLanguage();
   const mandate = useWallet((s) => s.mandate);
   const revoked = !!mandate.revoked_at;
 
@@ -14,53 +16,52 @@ export function MandateView() {
             <IconMandate width={20} height={20} />
           </div>
           <div>
-            <div className="label">mandate</div>
+            <div className="label">{t("mandate")}</div>
             <h2 className="mt-1 text-xl font-extrabold text-tbc-500">
-              Limits authorised by the customer
+              {t("mandateLimits")}
             </h2>
           </div>
         </div>
         {revoked ? (
           <button className="btn-ghost" onClick={restoreMandate}>
-            Restore for demo
+            {t("restoreDemo")}
           </button>
         ) : (
           <button className="btn-danger" onClick={revokeMandate}>
             <IconRevoke width={15} height={15} />
-            Revoke
+            {t("revoke")}
           </button>
         )}
       </div>
 
       <dl className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="Mandate ID" value={mandate.mandate_id} mono />
-        <Field label="Version" value={`v${mandate.version}`} />
+        <Field label={t("mandateId")} value={mandate.mandate_id} mono />
+        <Field label={t("version")} value={`v${mandate.version}`} />
         <Field
-          label="Max per order"
+          label={t("maxPerOrder")}
           value={formatMinor(mandate.max_order_minor, mandate.currency)}
           emphasis
         />
-        <Field label="Currency" value={mandate.currency} />
+        <Field label={t("currency")} value={mandate.currency} />
         <Field
-          label="Allowed merchants"
+          label={t("allowedMerchants")}
           value={mandate.allowed_merchants.join(", ")}
         />
         <Field
-          label="Allowed SKUs"
+          label={t("allowedSkus")}
           value={mandate.allowed_skus.join(", ")}
           mono
         />
-        <Field label="Expires" value={mandate.expires_at} mono />
+        <Field label={t("expires")} value={mandate.expires_at} mono />
         <Field
-          label="Revocation"
-          value={revoked ? `revoked · ${mandate.revoked_at}` : "active"}
+          label={t("revocation")}
+          value={revoked ? `${t("revoked")} · ${mandate.revoked_at}` : t("active")}
           tone={revoked ? "danger" : "ok"}
         />
       </dl>
 
       <p className="mt-6 text-sm text-tbc-400 leading-relaxed font-medium">
-        Revocation stamps the audit log on every non-final order. The
-        authorization bound to each approved quote remains single-use.
+        {t("revocationDescription")}
       </p>
     </section>
   );

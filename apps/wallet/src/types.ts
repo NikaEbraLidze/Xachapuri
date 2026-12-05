@@ -96,4 +96,5 @@ export interface AuditEntry {
   actor: "customer" | "agent" | "veriguard" | "payment" | "system";
   event: string;
   detail?: string;
+  detailKa?: string;
 }
