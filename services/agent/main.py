@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
@@ -11,6 +12,8 @@ from .planner import DuplicateOrderError, ShoppingAgent
 from .screening import HttpVeriGuardInputScreen, InputScreen, LocalHeuristicInputScreen
 from .settings import AgentSettings
 from .settings import settings as default_settings
+
+logger = logging.getLogger(__name__)
 
 
 def build_default_agent(cfg: AgentSettings | None = None) -> ShoppingAgent:
@@ -104,7 +107,10 @@ def create_app(
         except DuplicateOrderError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         except Exception as exc:  # noqa: BLE001
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
+            logger.exception("Agent run failed")
+            raise HTTPException(
+                status_code=502, detail=f"Upstream error ({type(exc).__name__})."
+            ) from exc
 
     @application.post("/v1/agent/recheck", response_model=AgentRunResult)
     async def recheck(request: RecheckRequest) -> AgentRunResult:
@@ -116,7 +122,10 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:  # noqa: BLE001
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
+            logger.exception("Agent run failed")
+            raise HTTPException(
+                status_code=502, detail=f"Upstream error ({type(exc).__name__})."
+            ) from exc
 
     @application.get("/v1/agent/runs", response_model=list[AgentRunResult])
     def list_runs() -> list[AgentRunResult]:

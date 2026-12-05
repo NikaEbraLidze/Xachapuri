@@ -3,10 +3,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from services.gatekeeper.models import EvaluationResult, Mandate, PurchaseIntent
-from services.merchant.models import PaymentRoute, Quote
+from services.merchant.models import PaymentRoute, Quote, is_known_delivery_city
 
 AuditActor = Literal["customer", "agent", "veriguard", "payment", "system"]
 OrderState = Literal[
@@ -113,7 +113,15 @@ class ShopRequest(StrictModel):
     text_ka: str = Field(min_length=1, max_length=2000)
     mandate: Mandate
     route: PaymentRoute = "flitt"
-    delivery_city: str = Field(default="Tbilisi", min_length=1)
+    delivery_city: str = Field(default="Tbilisi", min_length=1, max_length=64)
+
+    @field_validator("delivery_city")
+    @classmethod
+    def _known_city(cls, value: str) -> str:
+        if not is_known_delivery_city(value):
+            raise ValueError(f"Delivery is not available to '{value}'.")
+        return value
+
     include_public_api: bool = False
     order_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,64}$")
     request_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,64}$")

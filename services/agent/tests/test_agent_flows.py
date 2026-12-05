@@ -174,7 +174,10 @@ async def test_out_of_stock_recheck_replans_to_alternative_offer() -> None:
     assert replanned.intent.merchant_id == "tbilisitech-demo"
     assert replanned.intent.total_minor == 14700
     assert replanned.decision is not None
-    assert replanned.decision.outcome == "allow"
+    # VeriGuard allows it, but a switched product/merchant needs the customer's confirmation.
+    assert replanned.evaluation is not None and replanned.evaluation.outcome == "allow"
+    assert replanned.decision.outcome == "review"
+    assert replanned.decision.reason_codes == ["replanned_requires_confirmation"]
     assert any(ev.trigger == "out_of_stock_replan" for ev in replanned.replan_events)
 
 

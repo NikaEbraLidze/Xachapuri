@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -374,11 +375,15 @@ def _compose_georgian_explanation(
     return " ".join(parts)
 
 
+MAX_STORED_RUNS = 500
+
+
 class DuplicateOrderError(Exception):
     """Raised when a shopping request reuses an existing order_id."""
 
 
 CUSTOMER_BUDGET_REASON = "exceeds_customer_budget"
+REPLAN_CONFIRM_REASON = "replanned_requires_confirmation"
 
 
 def _apply_customer_budget(
@@ -418,8 +423,15 @@ class ShoppingAgent:
         self._screener = screener
         self._settings = settings
         self._gemini = gemini
-        self._runs: dict[str, AgentRunResult] = {}
+        self._runs: OrderedDict[str, AgentRunResult] = OrderedDict()
         self.last_llm_error: str | None = None
+
+    def _store_run(self, run: AgentRunResult) -> None:
+        """Keep at most MAX_STORED_RUNS runs in memory, evicting the oldest first."""
+        self._runs[run.order_id] = run
+        self._runs.move_to_end(run.order_id)
+        while len(self._runs) > MAX_STORED_RUNS:
+            self._runs.popitem(last=False)
 
     def _use_gemini(self) -> bool:
         if self._settings.agent_mode == "deterministic":
@@ -528,6 +540,7 @@ class ShoppingAgent:
         selected_quote: Quote | None = None
         selected_offer: ScreenedOffer | None = None
         llm_explanation = ""
+        gemini_text_for_audit: str | None = None
         mode: str = "deterministic"
 
         async def _search_and_screen(
@@ -903,6 +916,18 @@ class ShoppingAgent:
                 f"({MAX_ORDER_QUANTITY}). შეკვეთა არ შექმნილა."
             )
 
+        if llm_explanation and constraints.recognized and gemini_text_for_audit is None:
+            gemini_text_for_audit = llm_explanation
+            llm_explanation = ""
+        if gemini_text_for_audit:
+            audit.append(
+                AuditEntry(
+                    at=_iso(datetime.now(UTC)),
+                    actor="agent",
+                    event="llm_explanation",
+                    detail=gemini_text_for_audit[:500],
+                )
+            )
         explanation_ka = llm_explanation or _compose_georgian_explanation(
             outcome=decision.outcome if decision else None,
             decision_reasons=decision.reason_codes if decision else [],
@@ -952,7 +977,7 @@ class ShoppingAgent:
             audit=audit,
             metrics=metrics,
         )
-        self._runs[order_id] = result
+        self._store_run(result)
         return result
 
     async def recheck_order(self, request: RecheckRequest) -> AgentRunResult:
@@ -1119,7 +1144,35 @@ class ShoppingAgent:
                     detail=f"Merchant reports quote expired ({', '.join(refreshed.reasons)})",
                 )
             )
+        if refreshed.status == "out_of_stock" and new_quote is refreshed.quote:
+            decision = decision.model_copy(
+                update={"outcome": "block", "reason_codes": ["item_out_of_stock"]}
+            )
+            audit.append(
+                AuditEntry(
+                    at=decision.decided_at,
+                    actor="agent",
+                    event="decision_block",
+                    detail="Item out of stock and no clean alternative was found",
+                )
+            )
         decision = _apply_customer_budget(decision, new_quote.total_minor, constraints)
+        replanned = new_quote.merchant_id != prior.quote.merchant_id or (
+            new_quote.items[0].sku != prior.quote.items[0].sku
+        )
+        if replanned and decision.outcome == "allow":
+            # The customer approved a different product/merchant; ask before paying.
+            decision = decision.model_copy(
+                update={"outcome": "review", "reason_codes": [REPLAN_CONFIRM_REASON]}
+            )
+            audit.append(
+                AuditEntry(
+                    at=decision.decided_at,
+                    actor="agent",
+                    event="decision_review",
+                    detail="Replanned to a different offer; customer confirmation required",
+                )
+            )
         order_state = _map_outcome_to_state(decision.outcome)
 
         explanation_ka = _compose_georgian_explanation(
@@ -1166,5 +1219,5 @@ class ShoppingAgent:
             audit=audit,
             metrics=updated_metrics,
         )
-        self._runs[prior.order_id] = updated
+        self._store_run(updated)
         return updated

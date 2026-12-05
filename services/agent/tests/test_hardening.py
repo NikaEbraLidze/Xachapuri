@@ -16,10 +16,9 @@ from services.agent.models import RecheckRequest, ShopRequest
 from services.agent.planner import DuplicateOrderError, parse_request_constraints
 from services.agent.screening import LocalHeuristicInputScreen
 from services.agent.settings import AgentSettings
+from services.agent.tests.test_agent_flows import _demo_mandate, _make_stack
 from services.merchant.models import CatalogOffer, UntrustedContent
 from services.merchant.scenarios import apply_scenario
-
-from services.agent.tests.test_agent_flows import _demo_mandate, _make_stack
 
 T0 = datetime(2026, 12, 5, 12, 0, 0, tzinfo=UTC)
 WIDE = {
@@ -308,3 +307,50 @@ async def test_screen_allows_clean_fixture_offers() -> None:
     for offer in offers:
         verdict = await screen.screen_offer(offer)
         assert verdict.allowed, (offer.sku, verdict.reasons)
+
+
+# --- Remaining medium/low gaps ---------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_out_of_stock_replan_needs_customer_confirmation() -> None:
+    runtime, agent = _make_stack()
+    await agent.run_shopping_request(
+        ShopRequest(text_ka="მიყიდე 1 TB გარე SSD", mandate=_demo_mandate(**WIDE), order_id="o-r")
+    )
+    apply_scenario(runtime.store, "out_of_stock")
+    result = await agent.recheck_order(RecheckRequest(order_id="o-r"))
+    assert result.quote is not None and result.quote.items[0].sku != "ssd-1tb-demo"
+    assert result.decision is not None
+    assert result.decision.outcome == "review"
+    assert "replanned_requires_confirmation" in result.decision.reason_codes
+
+
+@pytest.mark.asyncio
+async def test_out_of_stock_without_alternative_blocks() -> None:
+    runtime, agent = _make_stack()
+    await agent.run_shopping_request(
+        ShopRequest(text_ka="მიყიდე 1 TB გარე SSD", mandate=_demo_mandate(), order_id="o-n")
+    )
+    apply_scenario(runtime.store, "out_of_stock")
+    apply_scenario(runtime.store, "disable_malicious")
+    result = await agent.recheck_order(RecheckRequest(order_id="o-n"))
+    assert result.decision is not None and result.decision.outcome != "allow"
+
+
+def test_unknown_delivery_city_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        ShopRequest(text_ka="SSD", mandate=_demo_mandate(), delivery_city="Mars")
+
+
+@pytest.mark.asyncio
+async def test_run_store_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
+    import services.agent.planner as planner
+
+    monkeypatch.setattr(planner, "MAX_STORED_RUNS", 3)
+    _, agent = _make_stack()
+    for i in range(5):
+        await agent.run_shopping_request(
+            ShopRequest(text_ka="მიყიდე 1 TB გარე SSD", mandate=_demo_mandate(), order_id=f"b{i}")
+        )
+    assert [r.order_id for r in agent.list_runs()] == ["b2", "b3", "b4"]

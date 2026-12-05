@@ -23,7 +23,7 @@ Set `GEMINI_API_KEY` in your local `.env` to run live tool-calling with `gemini-
 
 - `GET /health` — Service health, active mode (`gemini` or `deterministic`), configured model, and downstream URLs.
 - `POST /v1/agent/shop` — Accepts a Georgian shopping request (`text_ka`) + `mandate`, screens all untrusted merchant offers, compares candidates, mints a verified MCP quote, evaluates the resulting `PurchaseIntent` against VeriGuard, and returns a Georgian explanation, audit trail, and token/cost metrics.
-- `POST /v1/agent/recheck` — Refreshes the quote right before payment; handles `price_changed` (preserves `previous_intent` for `review`), `out_of_stock` (automatic replanning), and `expired` (`block / quote_expired`).
+- `POST /v1/agent/recheck` — Refreshes the quote right before payment; handles `price_changed` (preserves `previous_intent` for `review`), `out_of_stock` (automatic replanning to a clean alternative, which then needs customer confirmation: `review / replanned_requires_confirmation`; `block / item_out_of_stock` when none exists), and `expired` (`block / quote_expired`).
 - `GET /v1/agent/runs` and `GET /v1/agent/runs/{order_id}` — Inspect stored agent runs and Wallet UI audit timelines.
 - `GET /v1/agent/metrics` — Aggregated LLM calls, tool calls, tokens, screening latency, quarantined offers, and estimated cost per 1,000 orders.
 
@@ -31,6 +31,7 @@ Set `GEMINI_API_KEY` in your local `.env` to run live tool-calling with `gemini-
 
 - **No client clock:** HTTP callers cannot pass `now` (400) unless `AGENT_ALLOW_CLIENT_CLOCK=true` is set for a time-travel demo. A client-chosen clock would let expired mandates and quotes pass VeriGuard.
 - **Request must name a product:** a request with no recognizable product type is not searched or quoted. Budget (`… 100 ლარად`), quantity (`3 ცალი`, max 10) and negated clauses (`1 TB არ მინდა`) are parsed from `text_ka`. A quote above the stated budget becomes `review` with `exceeds_customer_budget`, even when VeriGuard allows it.
+- **Bounded and quiet:** `delivery_city` must be a supported Georgian city, at most 500 runs are kept in memory (oldest evicted), upstream failures return a generic `502` (details go to the log), and Gemini's prose is kept in the audit (`llm_explanation`) while `explanation_ka` is always composed from the verified quote.
 - **Model choices are checked:** Gemini may quote only offers that passed screening, cannot choose quantity, and its pick is replaced if it fails the request spec or a better-qualified offer exists. `GET /health` reports `gemini_last_error` when the agent fell back to deterministic mode.
 - **Order IDs are single-use:** reusing `order_id` returns 409. `PurchaseIntent.quote_digest` carries the merchant's SHA-256 quote digest.
 
