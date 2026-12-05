@@ -1,3 +1,4 @@
+import { useLanguage } from "../i18n";
 import { useState } from "react";
 import {
   applyLiveDecision,
@@ -12,6 +13,7 @@ import { IconArrow, IconReview } from "../components/Icons";
 import { api, ApiError } from "../api";
 
 export function ReviewPanel() {
+  const { t } = useLanguage();
   const order = useWallet((s) =>
     s.orders.find((o) => o.order_id === s.selectedOrderId)
   );
@@ -41,9 +43,9 @@ export function ReviewPanel() {
             <IconReview width={20} height={20} />
           </div>
           <div>
-            <div className="label">review</div>
+            <div className="label">{t("review")}</div>
             <h2 className="mt-1 text-xl font-extrabold text-tbc-500">
-              VeriGuard decision
+              {t("veriguardDecision")}
             </h2>
           </div>
         </div>
@@ -52,7 +54,7 @@ export function ReviewPanel() {
 
       {order.decision && (
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-tbc-400">
-          <span className="font-semibold">decided at</span>
+          <span className="font-semibold">{t("decidedAt")}</span>
           <span className="mono !text-tbc-500">{order.decision.decided_at}</span>
           {order.decision.reason_codes.map((r) => (
             <span
@@ -87,14 +89,14 @@ export function ReviewPanel() {
               const message =
                 e instanceof ApiError
                   ? e.message
-                  : (e as Error).message ?? "unknown error";
+                  : (e as Error).message ?? t("unknownError");
               setRecheck({ state: "error", message });
             }
           }}
         >
           {recheck.state === "loading"
-            ? "Re-checking…"
-            : "Re-check with VeriGuard"}
+            ? t("rechecking")
+            : t("recheck")}
         </button>
         {recheck.state === "error" && (
           <span
@@ -102,7 +104,7 @@ export function ReviewPanel() {
             title={recheck.message}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-            gatekeeper unreachable
+            {t("gatekeeperUnreachable")}
           </span>
         )}
       </div>
@@ -111,12 +113,12 @@ export function ReviewPanel() {
         <div className="mt-6 rounded-2xl border-2 border-solana-purple-200 bg-solana-purple-50/70 p-5 md:p-6">
           <div className="flex items-center gap-2 text-base font-extrabold text-solana-purple-700">
             <span className="w-2 h-2 rounded-full bg-solana-purple shadow-[0_0_10px_rgba(153,69,255,0.9)]" />
-            Quote changed since the agent asked for authority
+            {t("quoteChanged")}
           </div>
 
           <div className="mt-5 grid gap-5 sm:grid-cols-[1fr_auto_1fr] items-center">
             <QuoteCol
-              label="Original"
+              label={t("original")}
               total={prev.total_minor}
               delivery={prev.delivery_minor}
               route={prev.route}
@@ -127,7 +129,7 @@ export function ReviewPanel() {
               className="text-solana-purple-600 justify-self-center hidden sm:block"
             />
             <QuoteCol
-              label="Revised"
+              label={t("revised")}
               total={order.intent.total_minor}
               delivery={order.intent.delivery_minor}
               route={order.intent.route}
@@ -136,25 +138,24 @@ export function ReviewPanel() {
           </div>
 
           <div className="mt-5 flex items-center justify-between gap-3 flex-wrap rounded-xl bg-white/70 ring-1 ring-solana-purple-200 px-4 py-3">
-            <div className="label !text-solana-purple-700">Difference</div>
-            <div className="flex items-baseline gap-2.5">
+            <div className="label !text-solana-purple-700">{t("difference")}</div>
+            <div className="flex flex-wrap items-baseline gap-2.5">
               <span className="text-xl font-extrabold text-solana-purple-700 tabular whitespace-nowrap">
                 +{formatMinor(change.delta)}
               </span>
               <span className="text-sm text-solana-purple-700/90 font-semibold whitespace-nowrap">
-                {change.percent.toFixed(1)}% increase
+                {t("increase", { percent: change.percent.toFixed(1) })}
               </span>
             </div>
           </div>
 
           {over && (
             <div className="mt-5 text-sm text-solana-purple-800 leading-relaxed font-medium">
-              Revised total exceeds the mandate cap of{" "}
+              {t("overCap")}{" "}
               <span className="font-extrabold">
                 {formatMinor(mandate.max_order_minor)}
               </span>
-              . Approval signs a revised authorization bound to this exact
-              quote digest.
+              {t("overCapNote")}
             </div>
           )}
         </div>
@@ -166,20 +167,20 @@ export function ReviewPanel() {
           disabled={order.state !== "awaiting_review"}
           onClick={() => approveReview(order.order_id)}
         >
-          Approve revised terms
+          {t("approve")}
         </button>
         <button
           className="btn-danger btn-lg"
           disabled={order.state !== "awaiting_review"}
           onClick={() => rejectReview(order.order_id)}
         >
-          Reject · zero payment calls
+          {t("reject")}
         </button>
       </div>
 
       {order.state !== "awaiting_review" && (
         <p className="mt-4 text-sm text-tbc-400 font-medium">
-          No pending review for this order.
+          {t("noPendingReview")}
         </p>
       )}
     </section>
@@ -199,6 +200,7 @@ function QuoteCol({
   route: "flitt" | "stripe" | "solana_devnet";
   emphasis?: boolean;
 }) {
+  const { t } = useLanguage();
   return (
     <div>
       <div className="label !text-solana-purple-700">{label}</div>
@@ -210,7 +212,7 @@ function QuoteCol({
         {formatMinor(total)}
       </div>
       <div className="text-sm text-tbc-400 font-medium whitespace-nowrap">
-        delivery {formatMinor(delivery)}
+        {t("delivery")}{" "}{formatMinor(delivery)}
       </div>
       <div className="mt-2">
         <RoutePill route={route} />

@@ -1,3 +1,4 @@
+import { useLanguage } from "../i18n";
 import { useState } from "react";
 import { restoreMandate, revokeMandate, useWallet } from "../store";
 import { formatMinor } from "../money";
@@ -9,6 +10,7 @@ import { solanaApi, type SolanaMandateStatus } from "../solana";
 import { IconReceipt } from "./Icons";
 
 export function ContextRail() {
+  const { t } = useLanguage();
   const mandate = useWallet((s) => s.mandate);
   const orders = useWallet((s) => s.orders);
   const revoked = !!mandate.revoked_at;
@@ -27,32 +29,32 @@ export function ContextRail() {
             <div className="w-10 h-10 rounded-xl bg-tbc-100 text-tbc-500 flex items-center justify-center">
               <IconMandate width={18} height={18} />
             </div>
-            <div className="label">mandate</div>
+            <div className="label">{t("mandate")}</div>
           </div>
           {revoked ? (
             <span className="pill bg-red-50 text-red-700 ring-1 ring-red-300">
-              revoked
+              {t("revoked")}
             </span>
           ) : (
             <span className="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300">
-              active
+              {t("active")}
             </span>
           )}
         </div>
 
         <div className="mt-5">
-          <div className="label">cap per order</div>
+          <div className="label">{t("maxPerOrder")}</div>
           <div className="mt-1.5 text-2xl font-extrabold text-tbc-500 tabular tracking-tight whitespace-nowrap">
             {formatMinor(mandate.max_order_minor, mandate.currency)}
           </div>
         </div>
 
         <dl className="mt-5 space-y-3 text-sm">
-          <RowKV k="mandate_id" v={mandate.mandate_id} mono />
-          <RowKV k="version" v={`v${mandate.version}`} />
-          <RowKV k="merchants" v={mandate.allowed_merchants.join(", ")} />
-          <RowKV k="skus" v={mandate.allowed_skus.join(", ")} mono />
-          <RowKV k="expires" v={mandate.expires_at} mono />
+          <RowKV k={t("mandateId")} v={mandate.mandate_id} mono />
+          <RowKV k={t("version")} v={`v${mandate.version}`} />
+          <RowKV k={t("merchants")} v={mandate.allowed_merchants.join(", ")} />
+          <RowKV k={t("skus")} v={mandate.allowed_skus.join(", ")} mono />
+          <RowKV k={t("expires")} v={mandate.expires_at} mono />
         </dl>
 
         {revoked ? (
@@ -60,7 +62,7 @@ export function ContextRail() {
             className="btn-ghost mt-6 w-full justify-center"
             onClick={restoreMandate}
           >
-            Restore for demo
+            {t("restoreDemo")}
           </button>
         ) : (
           <button
@@ -68,26 +70,25 @@ export function ContextRail() {
             onClick={revokeMandate}
           >
             <IconRevoke width={15} height={15} />
-            Revoke mandate
+            {t("revokeMandate")}
           </button>
         )}
       </section>
 
       <section className="card p-6">
-        <div className="label">live stats</div>
+        <div className="label">{t("liveStats")}</div>
         <div className="mt-3 grid grid-cols-3 gap-2.5">
-          <MiniStat label="Pay calls" value={paymentCalls} tone="accent" />
+          <MiniStat label={t("shortPaymentCalls")} value={paymentCalls} tone="accent" />
           <MiniStat
-            label="To review"
+            label={t("toReview")}
             value={awaitingReview}
             tone={awaitingReview ? "warn" : undefined}
           />
-          <MiniStat label="Authorized" value={authorized} />
+          <MiniStat label={t("statsAuthorized")} value={authorized} />
         </div>
         <p className="mt-4 text-sm leading-relaxed text-tbc-400">
-          Replayed from{" "}
-          <span className="mono !text-tbc-500">contracts/fixtures</span>.
-          Nothing in this UI calls a payment provider.
+          {t("replayedFrom")}{" "}
+          <span className="mono !text-tbc-500">contracts/fixtures</span>{t("replayNote")}
         </p>
       </section>
 
@@ -99,6 +100,7 @@ export function ContextRail() {
 }
 
 function PaymentsCard() {
+  const { t } = useLanguage();
   const status = usePaymentsStatus();
   const provider =
     status.state === "online"
@@ -106,12 +108,12 @@ function PaymentsCard() {
       : undefined;
   return (
     <section className="card p-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <div className="w-10 h-10 rounded-xl bg-tbc-100 text-tbc-500 flex items-center justify-center">
             <IconReceipt width={18} height={18} />
           </div>
-          <div className="label">payments service</div>
+          <div className="label">{t("paymentsService")}</div>
         </div>
         <StatusPill
           state={status.state === "online" ? "online" : status.state}
@@ -120,16 +122,16 @@ function PaymentsCard() {
       </div>
 
       <div className="mt-4 space-y-2.5 text-sm">
-        <RowKV k="base" v="http://127.0.0.1:8010" mono />
-        <RowKV k="provider" v={provider ?? "—"} />
+        <RowKV k={t("base")} v="http://127.0.0.1:8010" mono />
+        <RowKV k={t("provider")} v={provider ?? "—"} />
         {status.state === "online" && (
-          <RowKV k="checked" v={status.checkedAt} mono />
+          <RowKV k={t("checked")} v={status.checkedAt} mono />
         )}
       </div>
 
       {status.state === "offline" && (
         <p className="mt-4 text-[11px] text-tbc-400 font-medium leading-snug">
-          Start Rohan's service to reconcile orders:
+          {t("startPayments")}
           <br />
           <span className="mono !text-tbc-500 break-all">
             uv run uvicorn services.payments.main:app --port 8010
@@ -138,8 +140,7 @@ function PaymentsCard() {
       )}
 
       <p className="mt-3 text-[11px] leading-relaxed text-tbc-400">
-        The wallet reconciles order status via <span className="mono !text-tbc-500">GET /v1/orders/&#123;id&#125;</span>.
-        Checkout creation and refunds are not called from the browser.
+        {t("walletReconciles")}{" "}<span className="mono !text-tbc-500">GET /v1/orders/&#123;id&#125;</span>{t("walletReconcilesNote")}
       </p>
     </section>
   );
@@ -152,11 +153,12 @@ function StatusPill({
   state: "loading" | "online" | "offline";
   errorHint?: string;
 }) {
+  const { t } = useLanguage();
   if (state === "loading") {
     return (
       <span className="pill bg-tbc-100 text-tbc-400 ring-1 ring-tbc-200">
         <span className="w-1.5 h-1.5 rounded-full bg-tbc-300 animate-pulse" />
-        checking
+        {t("checking")}
       </span>
     );
   }
@@ -167,19 +169,20 @@ function StatusPill({
         title={errorHint}
       >
         <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-        offline
+        {t("offline")}
       </span>
     );
   }
   return (
     <span className="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300">
       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]" />
-      online
+      {t("online")}
     </span>
   );
 }
 
 function SolanaCard() {
+  const { t } = useLanguage();
   const status = useSolanaStatus();
   const [pda, setPda] = useState("");
   const [lookup, setLookup] = useState<
@@ -208,20 +211,19 @@ function SolanaCard() {
     <section className="card p-6 relative overflow-hidden">
       <div className="absolute -top-16 -right-16 w-44 h-44 rounded-full bg-solana-purple-100 blur-3xl opacity-80" />
       <div className="relative">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-solana-purple shadow-[0_0_10px_rgba(153,69,255,0.8)]" />
-            <div className="label !text-solana-purple-700">solana devnet</div>
+            <div className="label !text-solana-purple-700">{t("solanaRoute")}</div>
           </div>
           <AdapterPill status={status} />
         </div>
 
         <div className="mt-2 text-lg text-tbc-500 font-extrabold">
-          Program-controlled mandate
+          {t("programMandate")}
         </div>
         <p className="mt-2 text-sm text-tbc-400 leading-relaxed">
-          A Solana-routed order enforces merchant, mint, amount and expiry
-          on-chain. Paste a mandate PDA to query its on-chain state.
+          {t("solanaDescription")}
         </p>
 
         {status.state === "online" && (
@@ -232,7 +234,7 @@ function SolanaCard() {
         )}
 
         <form onSubmit={doLookup} className="mt-4">
-          <label className="label block mb-1.5">Mandate PDA</label>
+          <label className="label block mb-1.5">{t("mandatePda")}</label>
           <div className="relative">
             <IconSearch
               width={14}
@@ -243,7 +245,7 @@ function SolanaCard() {
               type="text"
               value={pda}
               onChange={(e) => setPda(e.target.value)}
-              placeholder="base58 address…"
+              placeholder={t("pdaPlaceholder")}
               className="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-solana-purple-200 font-mono tabular text-xs text-tbc-500 placeholder:text-tbc-300 focus:outline-none focus:border-solana-purple-500 focus:ring-2 focus:ring-solana-purple-200"
             />
           </div>
@@ -257,14 +259,14 @@ function SolanaCard() {
             className="btn bg-solana-purple text-white hover:bg-solana-purple-600 disabled:opacity-40 disabled:pointer-events-none mt-2 w-full justify-center"
           >
             {lookup.state === "loading"
-              ? "Fetching on-chain…"
+              ? t("fetchingOnChain")
               : status.state === "online"
-              ? "Fetch status"
-              : "Adapter offline"}
+              ? t("fetchStatus")
+              : t("adapterOffline")}
           </button>
           {status.state === "offline" && (
             <p className="mt-2 text-[11px] text-tbc-400 font-medium leading-snug">
-              Start Ibrahim's adapter to look up a PDA:
+              {t("startSolana")}
               <br />
               <span className="mono !text-tbc-500 break-all">
                 uv run uvicorn solana.adapter.main:app --port 8005
@@ -292,11 +294,12 @@ function AdapterPill({
 }: {
   status: ReturnType<typeof useSolanaStatus>;
 }) {
+  const { t } = useLanguage();
   if (status.state === "loading") {
     return (
       <span className="pill bg-tbc-100 text-tbc-400 ring-1 ring-tbc-200">
         <span className="w-1.5 h-1.5 rounded-full bg-tbc-300 animate-pulse" />
-        checking
+        {t("checking")}
       </span>
     );
   }
@@ -307,22 +310,23 @@ function AdapterPill({
         title={status.error}
       >
         <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-        adapter offline
+        {t("adapterOffline")}
       </span>
     );
   }
   return (
     <span
       className="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300"
-      title={`checked ${status.checkedAt}`}
+      title={`${t("checked")} ${status.checkedAt}`}
     >
       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]" />
-      adapter online
+      {t("adapterOnline")}
     </span>
   );
 }
 
 function MandateReadout({ data }: { data: SolanaMandateStatus }) {
+  const { t } = useLanguage();
   const dailyPct =
     data.daily_limit_minor > 0
       ? Math.min(100, (data.spent_today_minor / data.daily_limit_minor) * 100)
@@ -330,21 +334,21 @@ function MandateReadout({ data }: { data: SolanaMandateStatus }) {
   return (
     <div className="mt-4 rounded-xl border border-solana-purple-200 bg-white/70 p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="label">on-chain</div>
+        <div className="label">{t("onChain")}</div>
         {data.revoked ? (
           <span className="pill bg-red-50 text-red-700 ring-1 ring-red-300">
-            revoked
+            {t("revoked")}
           </span>
         ) : (
           <span className="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300">
-            active
+            {t("active")}
           </span>
         )}
       </div>
 
       <div>
         <div className="flex items-center justify-between text-xs text-tbc-400 font-semibold">
-          <span>spent today</span>
+          <span>{t("spentToday")}</span>
           <span className="tabular text-tbc-500">
             {formatMinor(data.spent_today_minor)} /{" "}
             {formatMinor(data.daily_limit_minor)}
@@ -359,14 +363,14 @@ function MandateReadout({ data }: { data: SolanaMandateStatus }) {
       </div>
 
       <dl className="space-y-2 text-xs">
-        <RowKV k="version" v={`v${data.version}`} />
-        <RowKV k="max per order" v={formatMinor(data.max_order_minor)} />
-        <RowKV k="merchant" v={data.merchant} mono />
-        <RowKV k="mint" v={data.mint} mono />
-        <RowKV k="executor" v={data.executor} mono />
-        <RowKV k="expires" v={data.expires_at} mono />
+        <RowKV k={t("version")} v={`v${data.version}`} />
+        <RowKV k={t("maxPerOrder")} v={formatMinor(data.max_order_minor)} />
+        <RowKV k={t("merchant")} v={data.merchant} mono />
+        <RowKV k={t("mint")} v={data.mint} mono />
+        <RowKV k={t("executor")} v={data.executor} mono />
+        <RowKV k={t("expires")} v={data.expires_at} mono />
         {data.revoked && data.revoked_at && (
-          <RowKV k="revoked at" v={data.revoked_at} mono />
+          <RowKV k={t("revokedAt")} v={data.revoked_at} mono />
         )}
       </dl>
     </div>

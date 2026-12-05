@@ -1,3 +1,5 @@
+import { useLanguage, type MessageKey } from "../i18n";
+import { paymentStatusLabel } from "../statusLabels";
 import { useEffect, useState } from "react";
 import { selectOrder, useWallet } from "../store";
 import { formatMinor } from "../money";
@@ -17,18 +19,19 @@ type RemoteState =
   | { state: "ok"; data: StoredOrder }
   | { state: "error"; message: string };
 
-const COPY: Partial<Record<OrderStatus, string>> = {
-  creating: "The provider is still creating the checkout.",
-  awaiting_customer: "You left the provider page. The checkout is still open.",
-  pending: "The provider has not finalized the payment yet.",
-  paid: "The provider actually settled the payment. Mark it paid on the Timeline.",
-  declined: "The provider declined the payment.",
-  expired: "The checkout window expired.",
-  refund_pending: "A refund is in progress.",
-  refunded: "The order was refunded.",
+const COPY: Record<OrderStatus, MessageKey> = {
+  creating: "cancelCreating",
+  awaiting_customer: "cancelAwaiting",
+  pending: "cancelPending",
+  paid: "cancelPaid",
+  declined: "cancelDeclined",
+  expired: "cancelExpired",
+  refund_pending: "cancelRefundPending",
+  refunded: "cancelRefunded",
 };
 
 export function CheckoutCancel() {
+  const { language, t } = useLanguage();
   const query = useQuery();
   const orders = useWallet((s) => s.orders);
 
@@ -87,10 +90,10 @@ export function CheckoutCancel() {
           </div>
 
           <div className="mt-6 label !text-solana-purple-700">
-            {remote.state === "loading" ? "checking payment service" : "checkout canceled"}
+            {t(remote.state === "loading" ? "checkingPaymentService" : "checkoutCanceled")}
           </div>
           <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold text-tbc-500 tracking-tight">
-            No payment was taken
+            {t("noPaymentTaken")}
           </h1>
 
           {localOrder && (
@@ -103,18 +106,16 @@ export function CheckoutCancel() {
           )}
 
           <p className="mt-4 text-base text-tbc-400 font-medium max-w-md">
-            You returned from the provider without finishing checkout. The
-            browser redirect is not the authoritative answer — the real status
-            is below.
+            {t("canceledDescription")}
           </p>
         </div>
 
         <dl className="relative mt-8 grid gap-3 sm:grid-cols-2">
-          {orderId && <Field label="Order ID" value={orderId} mono />}
+          {orderId && <Field label={t("orderId")} value={orderId} mono />}
           {(reconciled?.order.line_items[0]?.name ??
             localOrder?.intent.items[0]?.name) && (
             <Field
-              label="Item"
+              label={t("item")}
               value={
                 (reconciled?.order.line_items[0]?.name ??
                   localOrder?.intent.items[0]?.name) as string
@@ -123,7 +124,7 @@ export function CheckoutCancel() {
           )}
           {(reconciled?.order.merchant_id ?? localOrder?.intent.merchant_id) && (
             <Field
-              label="Merchant"
+              label={t("merchant")}
               value={
                 (reconciled?.order.merchant_id ??
                   localOrder?.intent.merchant_id) as string
@@ -132,22 +133,24 @@ export function CheckoutCancel() {
           )}
           {reconciled && (
             <Field
-              label="Reconciled status"
-              value={reconciled.status.replace(/_/g, " ")}
+              label={t("reconciledStatus")}
+              value={paymentStatusLabel(reconciled.status, language)}
             />
           )}
           {reconciled?.provider_reference && (
             <Field
-              label="Provider reference"
+              label={t("providerReference")}
               value={reconciled.provider_reference}
               mono
             />
           )}
-          {reason && <Field label="Reason" value={reason} />}
+          {reason && (
+            <Field label={t("reason")} value={reason === "user_abort" && language === "ka" ? t("userAbort") : reason} />
+          )}
 
-          {reconciled && COPY[reconciled.status] && (
+          {reconciled && (
             <div className="sm:col-span-2 rounded-xl bg-solana-purple-50 border border-solana-purple-200 px-4 py-3 text-sm text-solana-purple-700 font-semibold">
-              {COPY[reconciled.status]}
+              {t(COPY[reconciled.status])}
             </div>
           )}
           {reconciled?.checkout_url &&
@@ -155,7 +158,7 @@ export function CheckoutCancel() {
               reconciled.status
             ) && (
               <div className="sm:col-span-2 rounded-xl bg-tbc-50 border border-tbc-100 px-4 py-3">
-                <div className="label">Resume checkout</div>
+                <div className="label">{t("resumeCheckout")}</div>
                 <a
                   href={reconciled.checkout_url}
                   className="mt-1 inline-block text-sm text-tbc-500 font-semibold underline break-all"
@@ -171,8 +174,7 @@ export function CheckoutCancel() {
           )}
           {!orderId && !reason && (
             <div className="sm:col-span-2 rounded-xl bg-tbc-50 border border-tbc-100 px-4 py-3 text-sm text-tbc-400 font-medium">
-              No order reference was supplied in the callback URL. The payment
-              adapter should include <span className="mono">?order_id=…</span>.
+              {t("missingCallbackOrder")}{" "}<span className="mono">?order_id=…</span>.
             </div>
           )}
         </dl>
@@ -180,11 +182,11 @@ export function CheckoutCancel() {
         <div className="relative mt-8 flex items-center justify-center gap-3 flex-wrap">
           <button className="btn-primary btn-lg" onClick={reviewOrder}>
             <IconReview width={16} height={16} />
-            Review the order
+            {t("reviewOrder")}
           </button>
           <button className="btn-ghost btn-lg" onClick={backToWallet}>
             <IconArrowLeft width={16} height={16} />
-            Back to wallet
+            {t("backToWallet")}
           </button>
         </div>
       </section>

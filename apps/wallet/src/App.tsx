@@ -1,3 +1,4 @@
+import { useLanguage } from "./i18n";
 import { useState } from "react";
 import { Header } from "./components/Header";
 import { OrderPicker } from "./components/OrderPicker";
@@ -21,13 +22,12 @@ type Tab = "timeline" | "review" | "mandate" | "audit";
 
 const TABS: {
   id: Tab;
-  label: string;
   icon: React.ComponentType<{ width?: number; height?: number }>;
 }[] = [
-  { id: "timeline", label: "Timeline", icon: IconTimeline },
-  { id: "review", label: "Review", icon: IconReview },
-  { id: "mandate", label: "Mandate", icon: IconMandate },
-  { id: "audit", label: "Audit", icon: IconAudit },
+  { id: "timeline", icon: IconTimeline },
+  { id: "review", icon: IconReview },
+  { id: "mandate", icon: IconMandate },
+  { id: "audit", icon: IconAudit },
 ];
 
 export function App() {
@@ -49,9 +49,10 @@ export function App() {
 }
 
 function WalletHome() {
+  const { t } = useLanguage();
   const [tab, setTab] = useState<Tab>("review");
   return (
-    <main className="flex-1 w-full mx-auto px-4 sm:px-6 xl:px-10 py-4 sm:py-6 grid gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <main className="flex-1 w-full mx-auto px-4 sm:px-6 xl:px-10 py-4 sm:py-6 grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
       <section className="space-y-4 sm:space-y-6 min-w-0">
         <OrderPicker />
         <HeroOrder />
@@ -60,15 +61,14 @@ function WalletHome() {
           className="card inline-flex flex-wrap items-center gap-1 p-1.5"
           role="tablist"
         >
-          {TABS.map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.id;
+          {TABS.map(({ id, icon: Icon }) => {
+            const active = tab === id;
             return (
               <button
-                key={t.id}
+                key={id}
                 role="tab"
                 aria-selected={active}
-                onClick={() => setTab(t.id)}
+                onClick={() => setTab(id)}
                 className={`inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-bold transition whitespace-nowrap ${
                   active
                     ? "bg-tbc-500 text-white shadow-[0_6px_14px_-6px_rgba(11,56,157,0.55)]"
@@ -76,7 +76,7 @@ function WalletHome() {
                 }`}
               >
                 <Icon width={16} height={16} />
-                {t.label}
+                {t(id)}
               </button>
             );
           })}
@@ -88,7 +88,7 @@ function WalletHome() {
         {tab === "audit" && <AuditView />}
       </section>
 
-      <aside className="h-fit xl:sticky xl:top-[80px]">
+      <aside className="h-fit min-w-0 xl:sticky xl:top-[80px]">
         <ContextRail />
       </aside>
     </main>
@@ -96,14 +96,15 @@ function WalletHome() {
 }
 
 function AppFooter() {
+  const { t } = useLanguage();
   return (
     <footer className="border-t border-tbc-100 bg-white/80 backdrop-blur">
       <div className="w-full px-4 sm:px-6 xl:px-10 py-3 text-xs text-tbc-400 font-medium flex flex-wrap items-center justify-between gap-2">
         <span>
-          apps/wallet · Mariam · replays fixtures from{" "}
+          {t("footerFixtures")}{" "}
           <span className="mono !text-tbc-500">contracts/fixtures</span>
         </span>
-        <span>no payment calls are made from this UI</span>
+        <span>{t("footerPayments")}</span>
       </div>
     </footer>
   );

@@ -1,8 +1,10 @@
+import { useLanguage } from "../i18n";
 import { selectOrder, useWallet } from "../store";
 import { formatMinor } from "../money";
 import { RoutePill, StatePill } from "./Badge";
 
 export function OrderList() {
+  const { t } = useLanguage();
   const orders = useWallet((s) => s.orders);
   const selectedId = useWallet((s) => s.selectedOrderId);
 
@@ -10,9 +12,9 @@ export function OrderList() {
     <div className="card overflow-hidden">
       <div className="px-4 py-3 flex items-center justify-between border-b border-tbc-100">
         <div>
-          <div className="label">orders</div>
+          <div className="label">{t("orders")}</div>
           <div className="text-base text-tbc-500 font-extrabold mt-0.5">
-            Replay feed
+            {t("replayFeed")}
           </div>
         </div>
         <span className="pill bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200">

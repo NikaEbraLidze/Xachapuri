@@ -53,8 +53,8 @@ function updateOrder(order_id: string, mutate: (o: Order) => Order) {
   });
 }
 
-function stamp(actor: AuditEntry["actor"], event: string, detail?: string): AuditEntry {
-  return { at: new Date().toISOString(), actor, event, detail };
+function stamp(actor: AuditEntry["actor"], event: string, detail: string, detailKa: string): AuditEntry {
+  return { at: new Date().toISOString(), actor, event, detail, detailKa };
 }
 
 export function selectOrder(order_id: string) {
@@ -67,8 +67,8 @@ export function approveReview(order_id: string) {
     state: "authorized" as OrderState,
     audit: [
       ...o.audit,
-      stamp("customer", "review_approved", "Customer signed revised terms"),
-      stamp("payment", "payment_authorized", "New authorization bound"),
+      stamp("customer", "review_approved", "Customer signed revised terms", "მომხმარებელმა ხელი მოაწერა განახლებულ პირობებს"),
+      stamp("payment", "payment_authorized", "New authorization bound", "შეთავაზებას მიება ახალი ავტორიზაცია"),
     ],
   }));
 }
@@ -79,7 +79,7 @@ export function rejectReview(order_id: string) {
     state: "rejected_by_customer" as OrderState,
     audit: [
       ...o.audit,
-      stamp("customer", "review_rejected", "Revised quote rejected · zero payment calls"),
+      stamp("customer", "review_rejected", "Revised quote rejected · zero payment calls", "განახლებული შეთავაზება უარყოფილია · გადახდის მოთხოვნა არ გაიგზავნა"),
     ],
   }));
 }
@@ -99,7 +99,7 @@ export function completePayment(order_id: string) {
     },
     audit: [
       ...o.audit,
-      stamp("payment", "payment_completed", "Flitt sandbox receipt recorded"),
+      stamp("payment", "payment_completed", "Flitt sandbox receipt recorded", "დაფიქსირდა Flitt-ის სატესტო ქვითარი"),
     ],
   }));
 }
@@ -112,7 +112,8 @@ export function cancelCheckout(order_id: string, reason = "user_abort") {
       stamp(
         "customer",
         "checkout_canceled",
-        `Customer canceled checkout · reason=${reason} · zero payment calls`
+        `Customer canceled checkout · reason=${reason} · zero payment calls`,
+        `მომხმარებელმა გააუქმა გადახდა · მიზეზი=${reason} · გადახდის მოთხოვნა არ გაიგზავნა`
       ),
     ],
   }));
@@ -123,7 +124,7 @@ export function logRecheck(order_id: string) {
     ...o,
     audit: [
       ...o.audit,
-      stamp("customer", "recheck_requested", "Re-check with VeriGuard"),
+      stamp("customer", "recheck_requested", "Re-check with VeriGuard", "ხელახლა შემოწმება VeriGuard-ით"),
     ],
   }));
 }
@@ -134,7 +135,7 @@ export function initiateRefund(order_id: string) {
     state: "refund_initiated" as OrderState,
     audit: [
       ...o.audit,
-      stamp("customer", "refund_requested", "Refund requested via original route"),
+      stamp("customer", "refund_requested", "Refund requested via original route", "თანხის დაბრუნება მოთხოვნილია თავდაპირველი გადახდის არხით"),
     ],
   }));
 }
@@ -148,7 +149,7 @@ export function revokeMandate() {
       audit:
         o.state === "paid" || o.state === "refunded"
           ? o.audit
-          : [...o.audit, stamp("customer", "mandate_revoked", "Mandate revoked by customer")],
+          : [...o.audit, stamp("customer", "mandate_revoked", "Mandate revoked by customer", "მომხმარებელმა მანდატი გააუქმა")],
     })),
   });
 }
@@ -211,7 +212,10 @@ export function applyPaymentStatus(
           `reconciled_${reconciled.status}`,
           reconciled.provider_reference
             ? `provider_ref=${reconciled.provider_reference}`
-            : "no provider reference yet"
+            : "no provider reference yet",
+          reconciled.provider_reference
+            ? `პროვაიდერის იდენტიფიკატორი=${reconciled.provider_reference}`
+            : "პროვაიდერის იდენტიფიკატორი ჯერ არ არის"
         ),
       ],
     };
@@ -236,7 +240,10 @@ export function applyLiveDecision(
         `live_decision_${decision.outcome}`,
         decision.reasons.length
           ? decision.reasons.join(", ")
-          : "no reason codes"
+          : "no reason codes",
+        decision.reasons.length
+          ? decision.reasons.join(", ")
+          : "მიზეზის კოდები არ არის"
       ),
     ],
   }));

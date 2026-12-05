@@ -1,3 +1,5 @@
+import { useLanguage, type MessageKey } from "../i18n";
+import { paymentStatusLabel } from "../statusLabels";
 import { useEffect, useState } from "react";
 import { selectOrder, useWallet } from "../store";
 import { formatMinor } from "../money";
@@ -17,18 +19,19 @@ type RemoteState =
   | { state: "ok"; data: StoredOrder }
   | { state: "error"; message: string };
 
-const STATUS_COPY: Record<OrderStatus, { title: string; tone: "ok" | "wait" | "fail" }> = {
-  creating: { title: "Checkout being created", tone: "wait" },
-  awaiting_customer: { title: "Waiting for you at the provider", tone: "wait" },
-  pending: { title: "Payment is still settling", tone: "wait" },
-  paid: { title: "Payment confirmed", tone: "ok" },
-  declined: { title: "Payment was declined", tone: "fail" },
-  expired: { title: "Checkout expired", tone: "fail" },
-  refund_pending: { title: "Refund in progress", tone: "wait" },
-  refunded: { title: "Refunded", tone: "wait" },
+const STATUS_COPY: Record<OrderStatus, { title: MessageKey; tone: "ok" | "wait" | "fail" }> = {
+  creating: { title: "statusCreating", tone: "wait" },
+  awaiting_customer: { title: "statusAwaiting", tone: "wait" },
+  pending: { title: "statusPending", tone: "wait" },
+  paid: { title: "statusPaid", tone: "ok" },
+  declined: { title: "statusDeclined", tone: "fail" },
+  expired: { title: "statusExpired", tone: "fail" },
+  refund_pending: { title: "statusRefundPending", tone: "wait" },
+  refunded: { title: "statusRefunded", tone: "wait" },
 };
 
 export function CheckoutSuccess() {
+  const { language, t } = useLanguage();
   const query = useQuery();
   const orders = useWallet((s) => s.orders);
 
@@ -132,13 +135,15 @@ export function CheckoutSuccess() {
 
           <div className={`mt-6 label ${labelTone}`}>
             {remote.state === "loading"
-              ? "checking payment service"
-              : copy
-              ? copy.title.toLowerCase()
-              : "payment complete"}
+              ? t("checkingPaymentService")
+              : t(copy?.title ?? "paymentComplete")}
           </div>
           <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold text-tbc-500 tracking-tight">
-            {copy?.title ?? (itemName ? `${itemName} paid` : "Payment complete")}
+            {copy
+              ? t(copy.title)
+              : itemName
+              ? t("itemPaid", { item: itemName })
+              : t("paymentComplete")}
           </h1>
 
           {amountMinor != null && (
@@ -152,20 +157,20 @@ export function CheckoutSuccess() {
 
           <p className="mt-4 text-base text-tbc-400 font-medium max-w-md">
             {remote.state === "ok"
-              ? "This status comes directly from the payments service — not the browser redirect."
+              ? t("successVerified")
               : remote.state === "loading"
-              ? "Querying the payments service for the authoritative status…"
+              ? t("successLoading")
               : remote.state === "error"
-              ? "Could not reach the payments service. Showing redirect-only information below."
-              : "The payment adapter has recorded a receipt against this order."}
+              ? t("successUnreachable")
+              : t("successRecorded")}
           </p>
         </div>
 
         <dl className="relative mt-8 grid gap-3 sm:grid-cols-2">
-          {orderId && <Field label="Order ID" value={orderId} mono />}
+          {orderId && <Field label={t("orderId")} value={orderId} mono />}
           {(reconciled?.order.merchant_id ?? localOrder?.intent.merchant_id) && (
             <Field
-              label="Merchant"
+              label={t("merchant")}
               value={
                 (reconciled?.order.merchant_id ??
                   localOrder?.intent.merchant_id) as string
@@ -174,15 +179,15 @@ export function CheckoutSuccess() {
           )}
           {reconciled && (
             <Field
-              label="Reconciled status"
-              value={reconciled.status.replace(/_/g, " ")}
+              label={t("reconciledStatus")}
+              value={paymentStatusLabel(reconciled.status, language)}
             />
           )}
           {reference && (
-            <Field label="Provider reference" value={reference} mono />
+            <Field label={t("providerReference")} value={reference} mono />
           )}
           {reconciled?.updated_at && (
-            <Field label="Updated at" value={reconciled.updated_at} mono />
+            <Field label={t("updatedAt")} value={reconciled.updated_at} mono />
           )}
           {reconciled?.checkout_url &&
             ["awaiting_customer", "pending", "creating"].includes(
@@ -190,7 +195,7 @@ export function CheckoutSuccess() {
             ) && (
               <div className="sm:col-span-2 rounded-xl bg-solana-purple-50 border border-solana-purple-200 px-4 py-3">
                 <div className="label !text-solana-purple-700">
-                  Provider checkout still open
+                  {t("providerCheckoutOpen")}
                 </div>
                 <a
                   href={reconciled.checkout_url}
@@ -207,8 +212,7 @@ export function CheckoutSuccess() {
           )}
           {!orderId && !reference && (
             <div className="sm:col-span-2 rounded-xl bg-tbc-50 border border-tbc-100 px-4 py-3 text-sm text-tbc-400 font-medium">
-              No order reference was supplied in the callback URL. The payment
-              adapter should include <span className="mono">?order_id=…</span>.
+              {t("missingCallbackOrder")}{" "}<span className="mono">?order_id=…</span>.
             </div>
           )}
         </dl>
@@ -216,7 +220,7 @@ export function CheckoutSuccess() {
         <div className="relative mt-8 flex items-center justify-center gap-3 flex-wrap">
           <button className="btn-primary btn-lg" onClick={backToWallet}>
             <IconArrowLeft width={16} height={16} />
-            Back to wallet
+            {t("backToWallet")}
           </button>
         </div>
       </section>

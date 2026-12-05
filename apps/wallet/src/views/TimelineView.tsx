@@ -1,3 +1,5 @@
+import { useLanguage } from "../i18n";
+import { auditActorLabel, auditEventLabel } from "../statusLabels";
 import { useState } from "react";
 import {
   applyPaymentStatus,
@@ -31,6 +33,7 @@ const ACTOR_LABEL: Record<AuditEntry["actor"], string> = {
 };
 
 export function TimelineView() {
+  const { language, t } = useLanguage();
   const order = useWallet((s) =>
     s.orders.find((o) => o.order_id === s.selectedOrderId)
   );
@@ -73,12 +76,12 @@ export function TimelineView() {
             <IconTimeline width={20} height={20} />
           </div>
           <div>
-            <div className="label">order timeline</div>
+            <div className="label">{t("orderTimeline")}</div>
             <h2 className="mt-1 text-xl font-extrabold text-tbc-500">
               {order.intent.items[0]?.name}
             </h2>
             <div className="mono mt-1">
-              {order.order_id} · quote {order.intent.quote_id}
+              {order.order_id} · {t("quote")}{" "}{order.intent.quote_id}
             </div>
           </div>
         </div>
@@ -108,7 +111,7 @@ export function TimelineView() {
           }}
         >
           <IconReceipt width={14} height={14} />
-          Complete Flitt checkout
+          {t("completeFlitt")}
         </button>
         <button
           className="btn-ghost"
@@ -123,28 +126,28 @@ export function TimelineView() {
           }}
         >
           <IconX width={14} height={14} />
-          Cancel checkout
+          {t("cancelCheckout")}
         </button>
         <button
           className="btn-ghost"
           disabled={!canRefund}
           onClick={() => initiateRefund(order.order_id)}
         >
-          Request refund
+          {t("requestRefund")}
         </button>
         <button
           className="btn-ghost"
           disabled={!canReconcile || refresh.state === "loading"}
           title={
             canReconcile
-              ? "GET /v1/orders/{order_id} on the payments service"
-              : "Solana orders reconcile via the Solana adapter instead"
+              ? t("refreshOrderHint")
+              : t("refreshSolanaHint")
           }
           onClick={reconcile}
         >
           {refresh.state === "loading"
-            ? "Refreshing…"
-            : "Refresh from payments"}
+            ? t("refreshing")
+            : t("refreshPayments")}
         </button>
         {refresh.state === "error" && (
           <span
@@ -152,47 +155,51 @@ export function TimelineView() {
             title={refresh.message}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-            payments unreachable
+            {t("paymentsUnreachable")}
           </span>
         )}
       </div>
 
       <ol className="mt-8 relative border-l-2 border-tbc-100 pl-6 sm:pl-8 space-y-6">
-        {order.audit.map((entry, i) => (
-          <li key={i} className="relative">
-            <span
-              className={`absolute -left-[33px] sm:-left-[41px] top-1.5 inline-block w-3.5 h-3.5 rounded-full ring-4 ring-white ${
-                ACTOR_DOT[entry.actor] ?? "bg-tbc-200"
-              }`}
-            />
-            <div className="flex items-start justify-between gap-3 flex-wrap">
-              <div className="text-base font-bold text-tbc-500">
-                {entry.event.replace(/_/g, " ")}
+        {order.audit.map((entry, i) => {
+          const detail =
+            language === "ka" ? entry.detailKa ?? entry.detail : entry.detail;
+          return (
+            <li key={i} className="relative">
+              <span
+                className={`absolute -left-[33px] sm:-left-[41px] top-1.5 inline-block w-3.5 h-3.5 rounded-full ring-4 ring-white ${
+                  ACTOR_DOT[entry.actor] ?? "bg-tbc-200"
+                }`}
+              />
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div className="text-base font-bold text-tbc-500">
+                  {auditEventLabel(entry.event, language)}
+                </div>
+                <span className="mono">{entry.at}</span>
               </div>
-              <span className="mono">{entry.at}</span>
-            </div>
-            <div className="text-sm text-tbc-400 mt-0.5">
-              <span className={`font-bold ${ACTOR_LABEL[entry.actor]}`}>
-                {entry.actor}
-              </span>
-              {entry.detail ? ` · ${entry.detail}` : ""}
-            </div>
-          </li>
-        ))}
+              <div className="text-sm text-tbc-400 mt-0.5">
+                <span className={`font-bold ${ACTOR_LABEL[entry.actor]}`}>
+                  {auditActorLabel(entry.actor, language)}
+                </span>
+                {detail ? ` · ${detail}` : ""}
+              </div>
+            </li>
+          );
+        })}
       </ol>
 
       {order.receipt && (
         <div className="mt-8 rounded-2xl border border-emerald-300 bg-emerald-50 p-5">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-            <div className="label !text-emerald-700">receipt</div>
+            <div className="label !text-emerald-700">{t("receipt")}</div>
           </div>
           <div className="mt-1.5 text-lg text-emerald-800 font-extrabold tabular whitespace-nowrap">
             {formatMinor(order.receipt.amount_minor, order.receipt.currency)}{" "}
-            via {order.receipt.route}
+            {t("via")}{" "}{order.receipt.route}
           </div>
           <div className="mono mt-1 !text-emerald-700">
-            ref={order.receipt.provider_reference} · at=
+            {t("reference")}={order.receipt.provider_reference} · {t("recordedAt")}=
             {order.receipt.recorded_at}
           </div>
         </div>

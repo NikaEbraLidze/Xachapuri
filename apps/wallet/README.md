@@ -18,6 +18,9 @@ npm run dev
 
 Open `http://localhost:5173`.
 
+Use the header dropdown to switch between **English** and **ქართული**. The
+wallet remembers the language in the current browser.
+
 Other scripts:
 - `npm run typecheck` — TypeScript project build with no emit.
 - `npm run build` — production bundle in `dist/`.
@@ -38,6 +41,8 @@ Amounts are rendered from integer tetri (`formatMinor` in `src/money.ts`).
 
 - `npm run typecheck` is clean.
 - `npm run build` produces `dist/` without errors.
+- Switch to **ქართული** and open each wallet tab. Reload to check that the
+  selection persists, then switch back to **English**.
 - In the dev server:
   1. The request card shows the Georgian text and the 150 GEL cap.
   2. Selecting `order-demo-002` (the changed-quote fixture) and opening **Review** shows the amber warning, 130 → 160 GEL diff, and `order_over_limit` reason code.
@@ -78,5 +83,4 @@ The TypeScript mirror of the shared schema lives in `src/types.ts`. Keep it alig
 
 - No real event feed — the store is in-memory and resets on reload.
 - No Solana mandate flow (waiting on Ibrahim's shapes).
-- No localization system; Georgian text is inline in `src/fixtures.ts`.
 - No tests. Add them once the integration shape stabilises.

@@ -51,6 +51,12 @@
   .btn-lg {
     @apply px-5 py-3 text-base;
   }
+  html[lang="ka"] :is(.btn, .btn-primary, .btn-ghost, .btn-danger) {
+    @apply max-w-full whitespace-normal text-center;
+  }
+  html[lang="ka"] :is(.btn, .btn-primary, .btn-ghost, .btn-danger) > svg {
+    @apply shrink-0;
+  }
   .btn-primary {
     @apply btn bg-tbc-500 text-white hover:bg-tbc-600;
   }
