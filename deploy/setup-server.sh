@@ -41,12 +41,18 @@ if [[ -n "${SUDO}" ]]; then
 fi
 
 echo "==> [4/6] Installing uv and Node.js 22 + Yarn..."
+export PATH="${HOME}/.local/bin:${PATH}"
 if ! command -v uv >/dev/null 2>&1; then
   curl -LsSf https://astral.sh/uv/install.sh | sh
 fi
 if ! command -v node >/dev/null 2>&1; then
-  curl -fsSL https://deb.nodesource.com/setup_22.x | ${SUDO} -E bash -
-  ${SUDO} apt-get install -y nodejs
+  if { [[ -n "${SUDO}" ]] && curl -fsSL https://deb.nodesource.com/setup_22.x | ${SUDO} -E bash -; } || \
+     { [[ -z "${SUDO}" ]] && curl -fsSL https://deb.nodesource.com/setup_22.x | bash -; }; then
+    ${SUDO} apt-get install -y nodejs
+  else
+    echo "NodeSource setup failed or unsupported distro; installing Ubuntu nodejs + npm..."
+    ${SUDO} apt-get install -y nodejs npm
+  fi
 fi
 if ! command -v yarn >/dev/null 2>&1; then
   ${SUDO} npm install -g yarn
@@ -71,6 +77,18 @@ if ! command -v avm >/dev/null 2>&1; then
 fi
 avm install 0.30.1
 avm use 0.30.1
+
+BASHRC="${HOME}/.bashrc"
+touch "${BASHRC}"
+if ! grep -qF '.local/bin' "${BASHRC}"; then
+  echo 'export PATH="${HOME}/.local/bin:${PATH}"' >> "${BASHRC}"
+fi
+if ! grep -qF '.cargo/env' "${BASHRC}"; then
+  echo '[ -f "${HOME}/.cargo/env" ] && source "${HOME}/.cargo/env"' >> "${BASHRC}"
+fi
+if ! grep -qF 'solana/install/active_release/bin' "${BASHRC}"; then
+  echo 'export PATH="${HOME}/.local/share/solana/install/active_release/bin:${PATH}"' >> "${BASHRC}"
+fi
 
 echo ""
 echo "========================================================"
