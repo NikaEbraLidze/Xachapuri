@@ -30,6 +30,7 @@ class PurchaseIntent(StrictModel):
     mandate_id: str = Field(min_length=1)
     mandate_version: int = Field(ge=1)
     quote_id: str = Field(min_length=1)
+    quote_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     merchant_id: str = Field(min_length=1)
     route: Literal["flitt", "stripe", "solana_devnet"]
     currency: Literal["GEL"]

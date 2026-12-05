@@ -10,6 +10,7 @@
     "mandate_id": {"type": "string", "minLength": 1},
     "mandate_version": {"type": "integer", "minimum": 1},
     "quote_id": {"type": "string", "minLength": 1},
+    "quote_digest": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 digest of the merchant quote terms (optional while consumers adopt it)."},
     "merchant_id": {"type": "string", "minLength": 1},
     "route": {"enum": ["flitt", "stripe", "solana_devnet"]},
     "currency": {"const": "GEL"},
