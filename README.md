@@ -2,7 +2,7 @@
 
 GAIA is a two-day hackathon project for delegated shopping at Georgian tech shops. A customer tells an agent what to buy and how much to spend. The agent compares offers. An independent service called **VeriGuard** checks the proposed purchase before a payment adapter can act. The customer can review an exception, revoke permission, and follow an order through payment or refund.
 
-**Project status:** Initial scaffold. The shared order contract, example SSD orders, environment profile validation, and deterministic VeriGuard evaluation endpoint are in place. Payment adapters, persistent mandates, trained classifier, wallet UI, shopping agent, and Solana program are still to be built.
+**Project status:** Initial scaffold. The shared order contract, example SSD orders, environment profile validation, deterministic VeriGuard evaluation endpoint, and hosted Flitt and Stripe sandbox checkout clients are in place. Persistent mandates, payment callbacks and status reconciliation, trained classifier, wallet UI, shopping agent, and Solana program are still to be built.
 
 ## Run the starter gatekeeper
 

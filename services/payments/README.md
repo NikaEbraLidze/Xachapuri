@@ -1,5 +1,7 @@
 # Rohan · Flitt and Stripe adapters
 
-Implement one adapter per card provider and keep them behind a shared interface. Start with sandbox credentials, then add verified callbacks, provider status lookup, idempotency, and confirmed refunds. Payment provider credentials belong in local environment variables and must never be committed.
+The starter now contains provider clients that create hosted sandbox checkout sessions from an `AuthorizedOrder`. Flitt uses its hosted GEL checkout endpoint and request signature. Stripe uses a hosted Checkout Session, test-mode key validation, and a stable order-based idempotency key.
 
-The gatekeeper starter does not submit payments or issue payment authorizations.
+The adapters are library code only. No HTTP checkout or webhook route calls them yet. The gatekeeper starter does not issue signed authorizations, so the checkout clients must remain disconnected from public routes until authorization and order persistence are in place.
+
+Next steps are to add verified callback and webhook handling, provider status lookup, persistent order state, confirmed refunds, and integration through an authorization service. Keep provider keys in local environment variables. Use only the documented Flitt sandbox key and Stripe test keys.
