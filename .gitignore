@@ -24,3 +24,8 @@ node_modules/
 *.db
 dist/
 build/
+
+# Solana keypairs and local run artifacts
+solana/keys/
+*-keypair.json
+.env.solana

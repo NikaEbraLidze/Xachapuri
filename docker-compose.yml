@@ -1,0 +1,121 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gaia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gaia}
+      POSTGRES_DB: ${POSTGRES_DB:-gaia}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - gaia_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gaia} -d ${POSTGRES_DB:-gaia}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  gatekeeper:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://gaia:gaia@postgres:5432/gaia}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "uv",
+          "run",
+          "--no-sync",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command:
+      [
+        "uv",
+        "run",
+        "--no-sync",
+        "uvicorn",
+        "services.gatekeeper.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+      ]
+
+  solana-adapter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    ports:
+      - "8005:8005"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "uv",
+          "run",
+          "--no-sync",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8005/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command:
+      [
+        "uv",
+        "run",
+        "--no-sync",
+        "uvicorn",
+        "solana.adapter.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8005",
+      ]
+
+  # Teammate service templates — uncomment as each service becomes runnable:
+  #
+  # payments:
+  #   build: .
+  #   env_file: .env
+  #   ports: ["8002:8002"]
+  #   depends_on:
+  #     postgres: { condition: service_healthy }
+  #   command: ["uv", "run", "--no-sync", "uvicorn", "services.payments.main:app", "--host", "0.0.0.0", "--port", "8002"]
+  #
+  # agent:
+  #   build: .
+  #   env_file: .env
+  #   ports: ["8003:8003"]
+  #   command: ["uv", "run", "--no-sync", "uvicorn", "services.agent.main:app", "--host", "0.0.0.0", "--port", "8003"]
+  #
+  # merchant:
+  #   build: .
+  #   env_file: .env
+  #   ports: ["8004:8004"]
+  #   command: ["uv", "run", "--no-sync", "uvicorn", "services.merchant.main:app", "--host", "0.0.0.0", "--port", "8004"]
+  #
+  # wallet:
+  #   build: ./apps/wallet
+  #   env_file: .env
+  #   ports: ["5173:5173"]
+
+volumes:
+  gaia_pgdata:
