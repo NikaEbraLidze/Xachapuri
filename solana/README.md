@@ -1,3 +1,53 @@
 # Ibrahim · Solana Devnet
 
-Implement the Devnet mandate and test-token purchase. The program should check mandate activity, executor, expiry, recipient, mint, amount, and order replay while transferring tokens. Demonstrate revocation and verify finalized merchant credit. Keep private customer information off-chain.
+Program-enforced spending mandates, SPL token vault, replay-protected order receipts, and Devnet verification for GAIA Agent Wallet.
+
+## What is in `solana/`
+
+- [programs/gaia_mandate/src/lib.rs](programs/gaia_mandate/src/lib.rs) — Anchor `0.30.1` program enforcing:
+  - `create_mandate`: creates a `Mandate` PDA and program-owned `vault` SPL token account with per-order cap, daily cap, merchant, mint, executor, and expiry.
+  - `fund_vault`: deposits test SPL tokens from owner to vault.
+  - `execute_payment`: atomically checks `!revoked`, expiry, executor signature, merchant, mint, `amount_minor <= max_order_minor`, rolling UTC daily limit, and initializes an `OrderReceipt` PDA (`order_id_hash`) to block replays while storing only an opaque `audit_commitment`.
+  - `revoke_mandate`: owner permanently revokes the mandate.
+  - `withdraw_vault`: owner withdraws remaining tokens.
+- [adapter/](adapter/main.py) — FastAPI service (`port 8005`) exposing `/health`, `/v1/solana/mandates/{mandate_pda}`, `/v1/solana/receipts/{signature}/verify`, `/v1/solana/payments/execute`, and `/v1/solana/mandates/{mandate_id}/revoke`.
+- [scripts/devnet-setup.ts](scripts/devnet-setup.ts) & [scripts/devnet-demo.ts](scripts/devnet-demo.ts) — Creates Devnet test mint (`decimals = 2` so minor units match integer tetri), funds mandate vault, runs an allowed purchase, tests over-limit rejection, revokes the mandate, tests post-revocation rejection, and records `solana/evidence/devnet-trace.json`.
+- [tests/gaia_mandate.ts](tests/gaia_mandate.ts) — Anchor TypeScript test suite.
+
+## Run Python Adapter Tests Locally
+
+```bash
+uv sync
+uv run python -m unittest discover -s solana/adapter/tests -v
+```
+
+## Build, Deploy, and Verify on Solana Devnet (on Linux x86_64 / VPS)
+
+1. Configure Solana CLI for Devnet and fund the deployer keypair:
+   ```bash
+   solana config set --url devnet
+   solana-keygen new --no-bip39-passphrase -o ~/.config/solana/id.json
+   solana airdrop 2
+   ```
+2. Build, sync the generated program ID, rebuild, and deploy:
+   ```bash
+   cd solana
+   yarn install
+   anchor build
+   anchor keys sync
+   anchor build
+   anchor deploy --provider.cluster devnet
+   ```
+3. Copy the deployed program ID into root `.env` (`SOLANA_PROGRAM_ID=...`), then initialize the test mint and mandate:
+   ```bash
+   yarn devnet:setup
+   ```
+4. Add the printed `SOLANA_TEST_MINT`, `SOLANA_MERCHANT_PUBKEY`, and `SOLANA_MANDATE_ID` to `.env`, then run the full Devnet verification trace:
+   ```bash
+   yarn devnet:demo
+   ```
+5. Start the Python Solana adapter:
+   ```bash
+   cd ..
+   uv run uvicorn solana.adapter.main:app --host 0.0.0.0 --port 8005
+   ```
