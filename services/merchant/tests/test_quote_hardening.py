@@ -103,3 +103,41 @@ def test_admin_scenarios_require_token_when_configured() -> None:
 def test_admin_scenarios_open_when_token_unset() -> None:
     with TestClient(create_app(_runtime())) as client:
         assert client.post("/admin/scenarios/reset").status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_live_quotes_reserve_stock() -> None:
+    rt = _runtime()
+    await rt.quotes.create_quote(
+        "geotech-demo", [QuoteRequestItem(sku="ssd-1tb-demo", quantity=12)]
+    )
+    with pytest.raises(ValueError, match="Insufficient stock"):
+        await rt.quotes.create_quote("geotech-demo", ITEM)
+
+
+@pytest.mark.asyncio
+async def test_refresh_does_not_count_its_own_reservation() -> None:
+    rt = _runtime()
+    quote = await rt.quotes.create_quote(
+        "geotech-demo", [QuoteRequestItem(sku="ssd-1tb-demo", quantity=12)]
+    )
+    assert (await rt.quotes.refresh_quote(quote.quote_id)).status == "valid"
+
+
+@pytest.mark.asyncio
+async def test_unknown_delivery_city_is_rejected() -> None:
+    rt = _runtime()
+    with pytest.raises(ValueError, match="Delivery is not available"):
+        await rt.quotes.create_quote("geotech-demo", ITEM, delivery_city="Mars")
+    assert (await rt.quotes.create_quote("geotech-demo", ITEM, delivery_city="ბათუმი")).quote_id
+
+
+def test_quantity_must_be_a_real_integer() -> None:
+    with pytest.raises(ValueError):
+        QuoteRequestItem.model_validate({"sku": "ssd-1tb-demo", "quantity": "2"})
+
+
+def test_single_character_query_tokens_are_ignored() -> None:
+    from services.merchant.catalog.composite import _tokenize
+
+    assert _tokenize("1 TB SSD") == ["tb", "ssd"]

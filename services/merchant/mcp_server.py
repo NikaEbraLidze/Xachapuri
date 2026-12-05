@@ -5,6 +5,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import ValidationError
 
 from .models import QuoteRequestItem
 from .service import MerchantRuntime, create_merchant_runtime
@@ -104,7 +105,13 @@ def create_mcp_server(runtime: MerchantRuntime) -> FastMCP:
         items: list[dict[str, Any]],
         delivery_city: str = "Tbilisi",
     ) -> dict[str, Any]:
-        parsed_items = [QuoteRequestItem.model_validate(item) for item in items]
+        try:
+            parsed_items = [QuoteRequestItem.model_validate(item) for item in items]
+        except ValidationError as exc:
+            problems = "; ".join(
+                f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}" for err in exc.errors()
+            )
+            raise ValueError(f"Invalid quote items: {problems}") from None
         quote = await runtime.quotes.create_quote(
             merchant_id=merchant_id,
             items=parsed_items,

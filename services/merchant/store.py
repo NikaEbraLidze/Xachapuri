@@ -112,6 +112,26 @@ class MerchantStore:
             ).fetchall()
         return [Quote.model_validate_json(row["payload_json"]) for row in rows]
 
+    def reserved_quantity(
+        self, merchant_id: str, sku: str, now: datetime, exclude_quote_id: str | None = None
+    ) -> int:
+        """Units held by other live (valid, unexpired) quotes for this SKU."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT quote_id, payload_json, expires_at FROM quotes "
+                "WHERE merchant_id = ? AND status = 'valid'",
+                (merchant_id,),
+            ).fetchall()
+        held = 0
+        for row in rows:
+            if row["quote_id"] == exclude_quote_id:
+                continue
+            if datetime.fromisoformat(row["expires_at"]) <= now:
+                continue
+            quote = Quote.model_validate_json(row["payload_json"])
+            held += sum(i.quantity for i in quote.items if i.sku == sku)
+        return held
+
     # --- Scenario State ---
 
     def get_scenario_state(self) -> ScenarioState:

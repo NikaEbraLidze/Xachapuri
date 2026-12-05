@@ -49,9 +49,38 @@ class CatalogOffer(StrictModel):
     untrusted_content: UntrustedContent
 
 
+# Cities the demo merchants deliver to (English and Georgian spellings, lower-case).
+KNOWN_DELIVERY_CITIES: frozenset[str] = frozenset(
+    {
+        "tbilisi",
+        "თბილისი",
+        "batumi",
+        "ბათუმი",
+        "kutaisi",
+        "ქუთაისი",
+        "rustavi",
+        "რუსთავი",
+        "zugdidi",
+        "ზუგდიდი",
+        "gori",
+        "გორი",
+        "poti",
+        "ფოთი",
+        "telavi",
+        "თელავი",
+        "mtskheta",
+        "მცხეთა",
+    }
+)
+
+
+def is_known_delivery_city(city: str) -> bool:
+    return city.strip().lower() in KNOWN_DELIVERY_CITIES
+
+
 class QuoteRequestItem(StrictModel):
     sku: str = Field(min_length=1)
-    quantity: int = Field(ge=1)
+    quantity: int = Field(ge=1, le=1000, strict=True)
 
 
 class QuoteItem(StrictModel):

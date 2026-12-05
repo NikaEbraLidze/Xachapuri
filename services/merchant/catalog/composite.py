@@ -55,7 +55,7 @@ STOP_WORDS = {
 
 def _tokenize(text: str) -> list[str]:
     cleaned = re.sub(r"[^\w\u10A0-\u10FF]+", " ", text.lower())
-    return [tok for tok in cleaned.split() if tok and tok not in STOP_WORDS]
+    return [tok for tok in cleaned.split() if len(tok) > 1 and tok not in STOP_WORDS]
 
 
 def _expand_query_tokens(query: str) -> list[set[str]]:

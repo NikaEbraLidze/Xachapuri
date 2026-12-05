@@ -6,7 +6,13 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from .catalog.composite import CompositeCatalogProvider
-from .models import Quote, QuoteItem, QuoteRefreshResult, QuoteRequestItem
+from .models import (
+    Quote,
+    QuoteItem,
+    QuoteRefreshResult,
+    QuoteRequestItem,
+    is_known_delivery_city,
+)
 from .settings import MerchantSettings
 from .store import MerchantStore
 
@@ -75,10 +81,14 @@ class QuoteEngine:
         items: list[QuoteRequestItem],
         delivery_city: str = "Tbilisi",
         now: datetime | None = None,
+        exclude_quote_id: str | None = None,
     ) -> Quote:
         if not items:
             raise ValueError("At least one item is required to create a quote.")
         items = merge_quote_items(items)
+        if not is_known_delivery_city(delivery_city):
+            raise ValueError(f"Delivery is not available to '{delivery_city}'.")
+        current = (now or datetime.now(UTC)).astimezone(UTC)
 
         merchant = await self._catalog.get_merchant_profile(merchant_id)
         if merchant is None:
@@ -95,10 +105,13 @@ class QuoteEngine:
             )
             if offer is None:
                 raise ValueError(f"SKU '{req.sku}' not found for merchant '{merchant_id}'.")
-            if not offer.in_stock or offer.stock_qty < req.quantity:
+            available = offer.stock_qty - self._store.reserved_quantity(
+                merchant_id, offer.sku, current, exclude_quote_id=exclude_quote_id
+            )
+            if not offer.in_stock or available < req.quantity:
                 raise ValueError(
                     f"Insufficient stock for SKU '{req.sku}': "
-                    f"requested {req.quantity}, available {offer.stock_qty}."
+                    f"requested {req.quantity}, available {max(available, 0)}."
                 )
             quote_items.append(
                 QuoteItem(
@@ -114,7 +127,6 @@ class QuoteEngine:
         subtotal_minor = sum(item.quantity * item.unit_price_minor for item in quote_items)
         total_minor = subtotal_minor + delivery_minor
 
-        current = (now or datetime.now(UTC)).astimezone(UTC)
         state = self._store.get_scenario_state()
         if state.force_expire_quotes:
             expires_at = current - timedelta(seconds=60)
@@ -193,7 +205,10 @@ class QuoteEngine:
                 sku=item.sku,
                 delivery_city=existing.delivery_city,
             )
-            if offer is None or not offer.in_stock or offer.stock_qty < item.quantity:
+            held = self._store.reserved_quantity(
+                existing.merchant_id, item.sku, current, exclude_quote_id=existing.quote_id
+            )
+            if offer is None or not offer.in_stock or offer.stock_qty - held < item.quantity:
                 oos = existing.model_copy(update={"status": "out_of_stock"})
                 self._store.save_quote(oos)
                 return QuoteRefreshResult(
@@ -234,6 +249,7 @@ class QuoteEngine:
                 ],
                 delivery_city=existing.delivery_city,
                 now=current,
+                exclude_quote_id=existing.quote_id,
             )
             return QuoteRefreshResult(
                 original_quote_id=existing.quote_id,
