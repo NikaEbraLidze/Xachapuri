@@ -18,6 +18,42 @@ Open `http://127.0.0.1:8000/docs` to inspect the API. `GET /health` checks that 
 
 This endpoint evaluates example data only. Its `allow` outcome does not issue payment authority, reserve a budget, or submit a checkout.
 
+## Available HTTP endpoints
+
+The tables below list the HTTP routes currently implemented in the services. Run each service separately using its component README; local base URLs are shown here. Each FastAPI service also provides interactive docs at `/docs`, the OpenAPI schema at `/openapi.json`, and ReDoc at `/redoc`.
+
+### VeriGuard gatekeeper · `http://127.0.0.1:8000`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Liveness check. |
+| `GET` | `/v1/profile` | Show the configured mandate and payment profile. |
+| `POST` | `/v1/evaluations` | Evaluate a sample purchase against the starter policy. This does not issue payment authorization or submit payment. |
+
+### Payments · `http://127.0.0.1:8010`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Liveness check. |
+| `GET` | `/v1/profile` | Show the configured provider profile. |
+| `POST` | `/v1/checkouts` | Validate the VeriGuard authorization and create or resume a hosted Flitt or Stripe checkout. |
+| `GET` | `/v1/orders/{order_id}` | Read and reconcile a stored order with its original provider. |
+| `POST` | `/v1/webhooks/flitt` | Receive and verify Flitt server callbacks; this is a provider-to-service route. |
+| `POST` | `/v1/webhooks/stripe` | Receive and verify Stripe webhooks; this is a provider-to-service route. |
+| `POST` | `/v1/orders/{order_id}/refund` | Request a full refund with the internal refund token and a stable refund ID. Do not call this directly from a customer browser. |
+
+### Solana Devnet adapter · `http://127.0.0.1:8005`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Adapter liveness check and configured RPC URL. |
+| `GET` | `/v1/solana/mandates/{mandate_pda}` | Read the on-chain mandate status. |
+| `GET` | `/v1/solana/receipts/{signature}/verify?merchant={pubkey}&mint={mint}&amount_minor={amount}` | Verify a finalized token credit to the expected merchant. |
+| `POST` | `/v1/solana/payments/execute` | Execute a mandate-checked Devnet payment and verify the resulting merchant credit. |
+| `POST` | `/v1/solana/mandates/{mandate_id}/revoke` | Revoke a mandate on Devnet. |
+
+`services/agent/` and `services/merchant/` do not currently expose HTTP APIs. The wallet is a browser UI and currently uses fixture data; its `/checkout/success` and `/checkout/cancel` browser return paths are not API endpoints. See the [Mariam wallet brief](apps/wallet/README.md), [payment API details](services/payments/README.md), and [Solana adapter guide](solana/README.md) for request schemas and run instructions.
+
 ## Who uses it
 
 TBC is the prospective bank customer. A participating merchant supplies a catalog and checkout. An individual or family delegates the purchase. The business hypothesis is that TBC could offer the wallet as a bank service and merchants could pay for verified agent checkout. A pilot would test adoption, completion rates, review workload, and cost per completed order.
