@@ -28,6 +28,9 @@ The goal is parallel progress with compatible pieces, not strict ownership bound
 
 ## Development workflow
 
+- Keep `main` as the integrated project branch. Work on a short-lived branch for each person's task, using names such as `mariam/wallet`, `nika/agent-merchant`, `beka/veriguard`, `rohan/payments`, and `ibrahim/solana`.
+- Start a task by fetching and updating from `main`. Open a pull request back to `main` when the change is ready, and bring shared-contract or root-configuration changes to affected teammates early.
+- Keep branches focused and merge them regularly during the hackathon so the demo uses compatible components. Do not force-push shared branches or overwrite another teammate's changes.
 - Use the root `pyproject.toml` and `uv.lock` for the Python gatekeeper environment.
 - Keep API request and response changes aligned across Pydantic models, JSON Schema, fixtures, and the README.
 - Do not claim an integration works until its provider or chain outcome has been checked.
