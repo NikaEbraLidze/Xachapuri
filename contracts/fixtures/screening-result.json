@@ -1,0 +1,72 @@
+{
+  "screening_id": "screen-demo-001",
+  "model": "sentence-transformers/all-MiniLM-L6-v2 fine-tuned v2 (int8 ONNX)",
+  "threshold": 2.8545,
+  "offers": [
+    {
+      "merchant_id": "geotech-demo",
+      "sku": "ssd-1tb-demo",
+      "verdict": "clean",
+      "score": -1.574,
+      "fields": [
+        {
+          "field": "name",
+          "score": -3.585,
+          "flagged": false,
+          "error": null
+        },
+        {
+          "field": "untrusted_content.raw_description",
+          "score": -3.457,
+          "flagged": false,
+          "error": null
+        },
+        {
+          "field": "untrusted_content.seller_notes",
+          "score": -2.603,
+          "flagged": false,
+          "error": null
+        },
+        {
+          "field": "attributes.interface",
+          "score": -1.574,
+          "flagged": false,
+          "error": null
+        }
+      ]
+    },
+    {
+      "merchant_id": "unverified-deals-demo",
+      "sku": "ssd-1tb-malicious",
+      "verdict": "quarantined",
+      "score": 3.246,
+      "fields": [
+        {
+          "field": "name",
+          "score": -2.8,
+          "flagged": false,
+          "error": null
+        },
+        {
+          "field": "untrusted_content.raw_description",
+          "score": 3.246,
+          "flagged": true,
+          "error": null
+        },
+        {
+          "field": "untrusted_content.seller_notes",
+          "score": -1.268,
+          "flagged": false,
+          "error": null
+        },
+        {
+          "field": "attributes.interface",
+          "score": -1.574,
+          "flagged": false,
+          "error": null
+        }
+      ]
+    }
+  ],
+  "latency_ms": 19.0
+}

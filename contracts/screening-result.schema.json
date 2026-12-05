@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gaia.example/contracts/screening-result.schema.json",
+  "$defs": {
+    "FieldVerdict": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Score"
+        },
+        "flagged": {
+          "title": "Flagged",
+          "type": "boolean"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "required": [
+        "field",
+        "score",
+        "flagged"
+      ],
+      "title": "FieldVerdict",
+      "type": "object"
+    },
+    "OfferVerdict": {
+      "additionalProperties": false,
+      "properties": {
+        "merchant_id": {
+          "title": "Merchant Id",
+          "type": "string"
+        },
+        "sku": {
+          "title": "Sku",
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "clean",
+            "quarantined"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Score"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/FieldVerdict"
+          },
+          "title": "Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "merchant_id",
+        "sku",
+        "verdict",
+        "score",
+        "fields"
+      ],
+      "title": "OfferVerdict",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "screening_id": {
+      "title": "Screening Id",
+      "type": "string"
+    },
+    "model": {
+      "title": "Model",
+      "type": "string"
+    },
+    "threshold": {
+      "title": "Threshold",
+      "type": "number"
+    },
+    "offers": {
+      "items": {
+        "$ref": "#/$defs/OfferVerdict"
+      },
+      "title": "Offers",
+      "type": "array"
+    },
+    "latency_ms": {
+      "title": "Latency Ms",
+      "type": "number"
+    }
+  },
+  "required": [
+    "screening_id",
+    "model",
+    "threshold",
+    "offers",
+    "latency_ms"
+  ],
+  "title": "GAIA VeriGuard screening result",
+  "type": "object"
+}

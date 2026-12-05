@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     gaia_database_path: str = ".data/gaia.sqlite3"
     payment_service_url: str = "http://127.0.0.1:8010"
     authorization_ttl_seconds: int = Field(default=300, ge=10, le=900)
+    # Folder holding model.int8.onnx, tokenizer.json and meta.json. Empty uses the
+    # model shipped in services/gatekeeper/screen_model.
+    screen_model_dir: str | None = None
 
     @model_validator(mode="after")
     def check_profile(self) -> "Settings":

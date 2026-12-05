@@ -173,3 +173,50 @@ class AuditEvent(StrictModel):
     order_id: str | None = None
     mandate_id: str | None = None
     data: dict[str, Any]
+
+
+class UntrustedContent(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    raw_description: str | None = None
+    seller_notes: str | None = None
+
+
+class ScreenOffer(BaseModel):
+    """A merchant offer to screen. Accepts a full merchant-offer object; only the
+    identifiers and the vendor-written text are read."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    merchant_id: str = Field(min_length=1, max_length=100)
+    sku: str = Field(min_length=1, max_length=100)
+    name: str | None = None
+    attributes: dict[str, Any] = Field(default_factory=dict)
+    untrusted_content: UntrustedContent = Field(default_factory=UntrustedContent)
+
+
+class ScreeningRequest(StrictModel):
+    offers: list[ScreenOffer] = Field(min_length=1, max_length=50)
+
+
+class FieldVerdict(StrictModel):
+    field: str
+    score: float | None
+    flagged: bool
+    error: str | None = None
+
+
+class OfferVerdict(StrictModel):
+    merchant_id: str
+    sku: str
+    verdict: Literal["clean", "quarantined"]
+    score: float | None
+    fields: list[FieldVerdict]
+
+
+class ScreeningResult(StrictModel):
+    screening_id: str
+    model: str
+    threshold: float
+    offers: list[OfferVerdict]
+    latency_ms: float

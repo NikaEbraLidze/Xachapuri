@@ -11,7 +11,7 @@ import sqlite3
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Protocol
 
 from pydantic import ValidationError
 
@@ -24,14 +24,20 @@ from .models import (
     CheckoutResult,
     DailyUsage,
     Decision,
+    FieldVerdict,
     MandateGrant,
     MandateRecord,
+    OfferVerdict,
     PurchaseIntent,
     ReservationSummary,
     ReviewRequest,
+    ScreeningRequest,
+    ScreeningResult,
+    ScreenOffer,
 )
 from .payment_client import PaymentClient, PaymentRejected, PaymentUncertain
 from .policy import REVIEW_REASONS, classify, policy_reasons, quote_digest
+from .screen import TextVerdict
 from .store import Store, Tx, parse_ts, ts
 
 CHECKOUT_ROUTES = frozenset({"flitt", "stripe"})
@@ -46,6 +52,16 @@ PROVIDER_OUTCOMES = {
     "expired": ("expired", "released"),
     "refunded": ("refunded", "released"),
 }
+# The payment token lives at most 90 s, plus 30 s of allowed clock skew. After that, a
+# checkout request the payment service never recorded can no longer arrive.
+LOST_REQUEST_AFTER = timedelta(seconds=120)
+
+
+class Screen(Protocol):
+    threshold: float
+    model_id: str
+
+    def timed_score(self, texts: list[str]) -> tuple[list[TextVerdict], float]: ...
 
 
 class NotFound(LookupError):
@@ -88,13 +104,77 @@ class VeriGuard:
         authorization_secret: str | None,
         authorization_ttl: timedelta = timedelta(minutes=5),
         clock: Callable[[], datetime] = _now,
+        screen: Screen | None = None,
     ) -> None:
+        self.screen = screen
         self.store = store
         self.payment_provider = payment_provider
         self.payment_client = payment_client
         self.authorization_secret = authorization_secret
         self.authorization_ttl = authorization_ttl
         self.clock = clock
+
+    # Untrusted merchant text
+
+    def screen_offers(self, request: ScreeningRequest) -> ScreeningResult:
+        """Screen vendor-written text before any of it reaches the shopping model.
+
+        An offer is quarantined when any of its text fields is flagged or cannot be
+        scored. Quarantine is recorded, so a later purchase of that listing is blocked.
+        """
+        if self.screen is None:
+            raise NotConfigured("The injection screen model is not loaded")
+        fields = [(i, name, text) for i, o in enumerate(request.offers) for name, text in _texts(o)]
+        verdicts, latency_ms = self.screen.timed_score([text for _, _, text in fields])
+        per_offer: list[list[FieldVerdict]] = [[] for _ in request.offers]
+        for (i, name, _), v in zip(fields, verdicts, strict=True):
+            per_offer[i].append(
+                FieldVerdict(field=name, score=v.score, flagged=v.flagged, error=v.error)
+            )
+        screening_id = f"screen-{uuid.uuid4()}"
+        now = self.clock()
+        results = []
+        with self.store.transaction() as tx:
+            for offer, field_verdicts in zip(request.offers, per_offer, strict=True):
+                flagged = [f.field for f in field_verdicts if f.flagged]
+                scores = [f.score for f in field_verdicts if f.score is not None]
+                score = max(scores) if scores else None
+                verdict = "quarantined" if flagged else "clean"
+                if flagged:
+                    tx.quarantine(offer.merchant_id, offer.sku, screening_id, score, flagged, now)
+                    tx.audit(
+                        now,
+                        "listing_quarantined",
+                        merchant_id=offer.merchant_id,
+                        sku=offer.sku,
+                        screening_id=screening_id,
+                        score=score,
+                        fields=flagged,
+                    )
+                results.append(
+                    OfferVerdict(
+                        merchant_id=offer.merchant_id,
+                        sku=offer.sku,
+                        verdict=verdict,
+                        score=score,
+                        fields=field_verdicts,
+                    )
+                )
+            tx.audit(
+                now,
+                "screening",
+                screening_id=screening_id,
+                offers=len(results),
+                quarantined=sum(r.verdict == "quarantined" for r in results),
+                latency_ms=round(latency_ms, 2),
+            )
+        return ScreeningResult(
+            screening_id=screening_id,
+            model=self.screen.model_id,
+            threshold=self.screen.threshold,
+            offers=results,
+            latency_ms=latency_ms,
+        )
 
     # Mandates
 
@@ -390,6 +470,22 @@ class VeriGuard:
                         provider_reference=provider_reference,
                     )
                     order = tx.get_order(order_id)
+            if (
+                remote is None
+                and order["status"] == "payment_pending"
+                and now >= parse_ts(order["updated_at"]) + LOST_REQUEST_AFTER
+            ):
+                # The payment service has no record and the token has expired, so the
+                # request can no longer arrive: release the held budget.
+                tx.set_reservation(order_id, "released", now)
+                tx.update_order(order_id, now, status="payment_rejected")
+                tx.audit(
+                    now,
+                    "payment_not_received",
+                    order_id=order_id,
+                    mandate_id=order["mandate_id"],
+                )
+                return self._decision(tx, tx.get_order(order_id))
             outcome = PROVIDER_OUTCOMES.get(remote["status"]) if remote else None
             if outcome is not None and _can_move(order["status"], outcome[0]):
                 status, reservation = outcome
@@ -447,6 +543,8 @@ class VeriGuard:
             if intent.route not in grant.allowed_routes:
                 reasons.append("route_not_allowed")
             reasons += policy_reasons(grant, intent, now)
+        if tx.quarantined(intent.merchant_id, [item.sku for item in intent.items]):
+            reasons.append("listing_quarantined")
         if intent.route != self.payment_provider:
             reasons.append("route_not_enabled")
         if intent.route in CHECKOUT_ROUTES:
@@ -602,6 +700,22 @@ def _can_move(current: str, target: str) -> bool:
     if current in {"submitted", "payment_pending"}:
         return True
     return current == "paid" and target == "refunded"
+
+
+def _texts(offer: ScreenOffer) -> list[tuple[str, str]]:
+    """The vendor-written strings in an offer, with the field each came from."""
+    out = []
+    if offer.name is not None:
+        out.append(("name", offer.name))
+    content = offer.untrusted_content
+    if content.raw_description is not None:
+        out.append(("untrusted_content.raw_description", content.raw_description))
+    if content.seller_notes is not None:
+        out.append(("untrusted_content.seller_notes", content.seller_notes))
+    for key, value in offer.attributes.items():
+        if isinstance(value, str):
+            out.append((f"attributes.{key}", value))
+    return out
 
 
 def _payment_order(intent: PurchaseIntent, authorization_id: str) -> AuthorizedOrder:
