@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gaia.example/contracts/mandate.schema.json",
+  "additionalProperties": false,
+  "description": "A bank-managed mandate the customer or CFO grants to one shopping agent.",
+  "properties": {
+    "mandate_id": {
+      "minLength": 1,
+      "title": "Mandate Id",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "allowed_merchants": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Allowed Merchants",
+      "type": "array"
+    },
+    "allowed_skus": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Allowed Skus",
+      "type": "array"
+    },
+    "max_order_minor": {
+      "exclusiveMinimum": 0,
+      "title": "Max Order Minor",
+      "type": "integer"
+    },
+    "currency": {
+      "const": "GEL",
+      "title": "Currency",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "principal_type": {
+      "enum": [
+        "customer",
+        "cfo"
+      ],
+      "title": "Principal Type",
+      "type": "string"
+    },
+    "principal_id": {
+      "minLength": 1,
+      "title": "Principal Id",
+      "type": "string"
+    },
+    "agent_id": {
+      "minLength": 1,
+      "title": "Agent Id",
+      "type": "string"
+    },
+    "allowed_routes": {
+      "items": {
+        "enum": [
+          "flitt",
+          "stripe",
+          "solana_devnet"
+        ],
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Allowed Routes",
+      "type": "array"
+    },
+    "daily_order_limit": {
+      "minimum": 1,
+      "title": "Daily Order Limit",
+      "type": "integer"
+    },
+    "daily_spend_limit_minor": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Daily Spend Limit Minor"
+    }
+  },
+  "required": [
+    "mandate_id",
+    "version",
+    "allowed_merchants",
+    "allowed_skus",
+    "max_order_minor",
+    "currency",
+    "expires_at",
+    "principal_type",
+    "principal_id",
+    "agent_id",
+    "allowed_routes",
+    "daily_order_limit"
+  ],
+  "title": "GAIA bank-managed mandate",
+  "type": "object"
+}

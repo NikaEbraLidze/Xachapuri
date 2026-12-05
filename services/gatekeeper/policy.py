@@ -1,15 +1,26 @@
+import hashlib
+import json
 from datetime import UTC, datetime
 
-from .models import EvaluationRequest, EvaluationResult
+from .models import EvaluationRequest, EvaluationResult, Mandate, Outcome, PurchaseIntent
+
+# Reasons a person may override by approving the exact quote. Every other reason blocks.
+REVIEW_REASONS = frozenset({"order_over_limit"})
 
 
-def evaluate_purchase(request: EvaluationRequest) -> EvaluationResult:
-    """Evaluate a demo quote against its supplied mandate without issuing authority."""
-    mandate = request.mandate
-    intent = request.intent
-    now = request.now or datetime.now(UTC)
+def quote_digest(intent: PurchaseIntent) -> str:
+    """SHA-256 of the canonical purchase intent, used to bind consent to one exact quote."""
+    canonical = json.dumps(
+        intent.model_dump(mode="json"),
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def policy_reasons(mandate: Mandate, intent: PurchaseIntent, now: datetime) -> list[str]:
     reasons: list[str] = []
-
     if intent.mandate_id != mandate.mandate_id:
         reasons.append("mandate_id_mismatch")
     if intent.mandate_version != mandate.version:
@@ -31,26 +42,23 @@ def evaluate_purchase(request: EvaluationRequest) -> EvaluationResult:
     calculated_total += intent.delivery_minor
     if calculated_total != intent.total_minor:
         reasons.append("total_mismatch")
+    return reasons
 
-    hard_failures = {
-        "mandate_id_mismatch",
-        "mandate_version_mismatch",
-        "currency_mismatch",
-        "merchant_not_allowed",
-        "item_not_allowed",
-        "quote_expired",
-        "mandate_expired",
-        "total_mismatch",
-    }
-    if any(reason in hard_failures for reason in reasons):
-        outcome = "block"
-    elif reasons:
-        outcome = "review"
-    else:
-        outcome = "allow"
 
+def classify(reasons: list[str]) -> Outcome:
+    if any(reason not in REVIEW_REASONS for reason in reasons):
+        return "block"
+    if reasons:
+        return "review"
+    return "allow"
+
+
+def evaluate_purchase(request: EvaluationRequest) -> EvaluationResult:
+    """Evaluate a demo quote against its supplied mandate without issuing authority."""
+    intent = request.intent
+    reasons = policy_reasons(request.mandate, intent, request.now or datetime.now(UTC))
     return EvaluationResult(
-        outcome=outcome,
+        outcome=classify(reasons),
         reasons=reasons,
         order_id=intent.order_id,
         quote_id=intent.quote_id,

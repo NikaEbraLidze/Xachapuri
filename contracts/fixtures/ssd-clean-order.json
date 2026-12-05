@@ -12,6 +12,7 @@
     "order_id": "order-demo-001",
     "mandate_id": "mandate-demo-001",
     "mandate_version": 1,
+    "agent_id": "gaia-shopper-demo",
     "quote_id": "quote-demo-001",
     "merchant_id": "geotech-demo",
     "route": "flitt",

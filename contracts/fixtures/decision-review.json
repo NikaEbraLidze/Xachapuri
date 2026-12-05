@@ -1,0 +1,22 @@
+{
+  "decision_id": "decision-demo-review",
+  "order_id": "order-demo-002",
+  "mandate_id": "mandate-demo-001",
+  "mandate_version": 1,
+  "quote_id": "quote-demo-002",
+  "quote_digest": "3c4b1964b5fa8334633884d061b1441c4ddb0c539bebd81d605ba18dbac04482",
+  "merchant_id": "geotech-demo",
+  "route": "flitt",
+  "currency": "GEL",
+  "total_minor": 16000,
+  "outcome": "review",
+  "reasons": [
+    "order_over_limit"
+  ],
+  "status": "review",
+  "decided_at": "2026-12-05T12:00:00Z",
+  "authorization": null,
+  "reservation": null,
+  "provider_reference": null,
+  "checkout_url": null
+}

@@ -1,0 +1,33 @@
+{
+  "decision_id": "decision-demo-allow",
+  "order_id": "order-demo-001",
+  "mandate_id": "mandate-demo-001",
+  "mandate_version": 1,
+  "quote_id": "quote-demo-001",
+  "quote_digest": "6294b9a0fb7fd8e12112395859e66e659c542cb2874f9ea8d307fbbb9452da01",
+  "merchant_id": "geotech-demo",
+  "route": "flitt",
+  "currency": "GEL",
+  "total_minor": 13500,
+  "outcome": "allow",
+  "reasons": [],
+  "status": "authorized",
+  "decided_at": "2026-12-05T12:00:00Z",
+  "authorization": {
+    "authorization_id": "auth-demo-001",
+    "status": "issued",
+    "amount_minor": 13500,
+    "currency": "GEL",
+    "route": "flitt",
+    "quote_digest": "6294b9a0fb7fd8e12112395859e66e659c542cb2874f9ea8d307fbbb9452da01",
+    "issued_at": "2026-12-05T12:00:00Z",
+    "expires_at": "2026-12-05T12:05:00Z"
+  },
+  "reservation": {
+    "amount_minor": 13500,
+    "day": "2026-12-05",
+    "status": "held"
+  },
+  "provider_reference": null,
+  "checkout_url": null
+}
