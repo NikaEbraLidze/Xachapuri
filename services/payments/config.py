@@ -1,4 +1,5 @@
 from typing import Literal
+from urllib.parse import urlparse
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,6 +15,10 @@ class PaymentSettings(BaseSettings):
     flitt_api_base_url: str = "https://pay.flitt.com"
     stripe_secret_key: SecretStr | None = None
     stripe_webhook_secret: SecretStr | None = None
+    gaia_authorization_secret: SecretStr | None = None
+    gaia_refund_secret: SecretStr | None = None
+    gaia_database_path: str = ".data/gaia.sqlite3"
+    payment_public_base_url: str | None = None
     checkout_success_url: str = "http://localhost:5173/checkout/success"
     checkout_cancel_url: str = "http://localhost:5173/checkout/cancel"
 
@@ -29,4 +34,14 @@ class PaymentSettings(BaseSettings):
             key = self.flitt_secret_key.get_secret_value()
             if key != "test":
                 raise ValueError("This starter accepts Flitt sandbox credentials only")
+        for name, configured in (
+            ("GAIA_AUTHORIZATION_SECRET", self.gaia_authorization_secret),
+            ("GAIA_REFUND_SECRET", self.gaia_refund_secret),
+        ):
+            if configured is not None and len(configured.get_secret_value()) < 32:
+                raise ValueError(f"{name} must contain at least 32 characters")
+        if self.payment_public_base_url:
+            parsed_url = urlparse(self.payment_public_base_url)
+            if parsed_url.scheme != "https" or not parsed_url.netloc or parsed_url.username:
+                raise ValueError("PAYMENT_PUBLIC_BASE_URL must be an HTTPS URL")
         return self

@@ -1,0 +1,83 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  html {
+    font-size: 16px;
+  }
+  body {
+    font-feature-settings: "cv11", "ss01";
+    font-size: 16px;
+    line-height: 1.5;
+    color: #0B389D;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .scroll-pane {
+    scrollbar-width: thin;
+    scrollbar-color: #A1B3D7 transparent;
+  }
+  .scroll-pane::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  .scroll-pane::-webkit-scrollbar-thumb {
+    background: #A1B3D7;
+    border-radius: 999px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply relative rounded-3xl border border-tbc-100 bg-white shadow-card;
+  }
+  .card-interactive {
+    @apply card transition hover:border-tbc-200 hover:shadow-card-hover;
+  }
+  .card-active {
+    @apply border-tbc-400 shadow-glow-tbc;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-tbc-400/50 focus:ring-offset-2 focus:ring-offset-tbc-50 disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap;
+  }
+  .btn-lg {
+    @apply px-5 py-3 text-base;
+  }
+  .btn-primary {
+    @apply btn bg-tbc-500 text-white hover:bg-tbc-600;
+  }
+  .btn-white {
+    @apply btn bg-white text-tbc-500 hover:bg-tbc-50;
+  }
+  .btn-ghost {
+    @apply btn bg-white text-tbc-500 border border-tbc-200 hover:bg-tbc-50 hover:border-tbc-400;
+  }
+  .btn-ghost-on-blue {
+    @apply btn bg-white/15 text-white border border-white/30 hover:bg-white/25;
+  }
+  .btn-danger {
+    @apply btn bg-white text-red-600 border border-red-300 hover:bg-red-50 hover:border-red-500;
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold leading-none whitespace-nowrap shrink-0;
+  }
+  .label {
+    @apply text-xs font-bold uppercase tracking-[0.14em] text-tbc-400;
+  }
+  .mono {
+    @apply font-mono tabular text-xs text-tbc-400;
+  }
+
+  .input-bg {
+    @apply bg-tbc-50 border border-tbc-100 rounded-2xl;
+  }
+}

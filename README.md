@@ -2,7 +2,7 @@
 
 GAIA is a two-day hackathon project for delegated shopping at Georgian tech shops. A customer tells an agent what to buy and how much to spend. The agent compares offers. An independent service called **VeriGuard** checks the proposed purchase before a payment adapter can act. The customer can review an exception, revoke permission, and follow an order through payment or refund.
 
-**Project status:** Initial scaffold. The shared order contract, example SSD orders, environment profile validation, deterministic VeriGuard evaluation endpoint, and hosted Flitt and Stripe sandbox checkout clients are in place. Persistent mandates, payment callbacks and status reconciliation, trained classifier, wallet UI, shopping agent, and Solana program are still to be built.
+**Project status:** Integrated starter with example tech-shop orders, environment profile validation, deterministic VeriGuard evaluation, and a Flitt/Stripe payment service with short-lived order authorization, SQLite order state, signed callback handling, reconciliation, and full-refund routes. The bank-managed mandate service, trained injection classifier, wallet UI, shopping agent, and Solana program are still in progress. Provider end-to-end status must be confirmed against the team's sandbox accounts before the README claims completed purchases.
 
 ## Run the starter gatekeeper
 
@@ -89,6 +89,10 @@ flowchart LR
 Reject unsupported combinations at startup. A future card checkout governed by a Solana mandate needs an on-chain reservation followed by provider reconciliation. Keep that combination unavailable until it has its own end-to-end test.
 
 **Provider setup.** Flitt publishes test merchant ID `1549901`, purchase signing key `test`, and cards for approvals, declines, and 3-D Secure. Begin with hosted checkout. Test a customer-consented saved test method for autonomous card execution. If authentication is required, show that step and verify the final status. Use Stripe test mode and Solana Devnet throughout. Keep account-specific keys and wallet signing material outside version control. [Flitt test data](https://docs.flitt.com/api/testing/) · [Flitt GEL checkout](https://docs.flitt.com/api/create-order/) · [Saved-card flow](https://docs.flitt.com/api/create-order-recurring/) · [Stripe testing](https://docs.stripe.com/testing)
+
+**Payment-service handoff.** Rohan's API, environment settings, run instructions, and the short-lived authorization contract are documented in [`services/payments/README.md`](services/payments/README.md). Beka should issue its authorization with the same `GAIA_AUTHORIZATION_SECRET` only after its policy and budget checks pass. Coordinate any shared contract changes before either side edits them.
+
+**Shared development database.** Bank-managed mode uses one SQLite database file at `.data/gaia.sqlite3`, configured by `GAIA_DATABASE_PATH`. Each service owns its tables; services should read or change another component's state through that component's API. SQLite keeps the hackathon setup inexpensive and local. Solana Devnet remains authoritative for on-chain mandates and token transfers.
 
 ## Security, recovery and cost
 

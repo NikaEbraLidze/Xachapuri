@@ -1,0 +1,80 @@
+import { useWallet } from "../store";
+
+export function Header() {
+  const revokedAt = useWallet((s) => s.mandate.revoked_at);
+  const mandateId = useWallet((s) => s.mandate.mandate_id);
+  const mandateVersion = useWallet((s) => s.mandate.version);
+
+  return (
+    <header className="sticky top-0 z-20 border-b border-tbc-100 bg-tbc-50/85 backdrop-blur-xl">
+      <div className="w-full px-4 sm:px-6 xl:px-10 h-14 sm:h-16 flex items-center gap-3 sm:gap-5">
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 min-w-0">
+          <Logo />
+          <div className="leading-tight min-w-0">
+            <div className="text-sm sm:text-base font-extrabold tracking-tight text-tbc-500 truncate">
+              GAIA Wallet
+            </div>
+            <div className="hidden sm:block text-xs text-tbc-400 font-medium">
+              Delegated shopping · TBC pilot
+            </div>
+          </div>
+        </div>
+
+        <div className="hidden xl:flex items-center gap-2 ml-5 min-w-0">
+          <span className="label">mandate</span>
+          <span className="mono !text-tbc-500 truncate">{mandateId}</span>
+          <span className="pill bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200">
+            v{mandateVersion}
+          </span>
+        </div>
+
+        <div className="flex-1" />
+
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <span className="hidden md:inline-flex pill bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200">
+            demo profile · flitt
+          </span>
+          {revokedAt ? (
+            <span className="pill bg-red-50 text-red-700 ring-1 ring-red-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+              <span className="hidden sm:inline">mandate </span>revoked
+            </span>
+          ) : (
+            <span className="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]" />
+              <span className="hidden sm:inline">mandate </span>active
+            </span>
+          )}
+        </div>
+
+        <div className="hidden lg:flex items-center gap-2.5 pl-4 ml-2 border-l border-tbc-100">
+          <div className="w-9 h-9 rounded-full bg-tbc-500 flex items-center justify-center text-white text-sm font-extrabold ring-2 ring-tbc-100">
+            M
+          </div>
+          <div className="leading-tight">
+            <div className="text-sm text-tbc-500 font-bold">Mariam</div>
+            <div className="text-xs text-tbc-400 font-medium">reviewer</div>
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function Logo() {
+  return (
+    <div className="relative w-9 h-9 sm:w-10 sm:h-10 shrink-0">
+      <div
+        className="absolute inset-0 rounded-xl"
+        style={{
+          background:
+            "linear-gradient(135deg, #0B389D 0%, #2F57AB 55%, #6581BF 115%)",
+        }}
+      />
+      <div className="absolute inset-0 rounded-xl ring-1 ring-white/30" />
+      <div className="absolute inset-0 flex items-center justify-center text-white font-extrabold text-base">
+        G
+      </div>
+    </div>
+  );
+}
