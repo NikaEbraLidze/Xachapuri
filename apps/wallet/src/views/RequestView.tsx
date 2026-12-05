@@ -1,8 +1,10 @@
 import { useWallet } from "../store";
 import { formatMinor } from "../money";
 import { IconRequest } from "../components/Icons";
+import { useLanguage } from "../i18n";
 
 export function RequestView() {
+  const { t } = useLanguage();
   const req = useWallet((s) => s.requests[0]);
   return (
     <section className="card p-5">
@@ -12,14 +14,14 @@ export function RequestView() {
             <IconRequest width={18} height={18} />
           </div>
           <div>
-            <div className="label">customer request</div>
+            <div className="label">{t("customerRequest")}</div>
             <h2 className="mt-1 text-base font-semibold text-white">
-              Georgian shopping request
+              {t("georgianRequest")}
             </h2>
           </div>
         </div>
         <div className="text-right">
-          <div className="label">cap</div>
+          <div className="label">{t("cap")}</div>
           <div className="mt-0.5 text-lg font-semibold text-tbc-200 tabular">
             {formatMinor(req.cap_minor, req.currency)}
           </div>
@@ -28,21 +30,21 @@ export function RequestView() {
 
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         <div className="rounded-lg bg-navy-900/60 border border-navy-700/60 p-3">
-          <div className="label">ქართული</div>
-          <div className="mt-1.5 text-sm text-white leading-relaxed">
+          <div className="label" lang="ka">ქართული</div>
+          <div className="mt-1.5 text-sm text-white leading-relaxed" lang="ka">
             {req.text_ka}
           </div>
         </div>
         <div className="rounded-lg bg-navy-900/60 border border-navy-700/60 p-3">
-          <div className="label">english</div>
-          <div className="mt-1.5 text-sm text-white leading-relaxed">
+          <div className="label" lang="en">English</div>
+          <div className="mt-1.5 text-sm text-white leading-relaxed" lang="en">
             {req.text_en}
           </div>
         </div>
       </div>
 
       <div className="mono mt-3">
-        request_id={req.request_id} · created_at={req.created_at}
+        {t("requestId")}: {req.request_id} · {t("createdAt")}: {req.created_at}
       </div>
     </section>
   );

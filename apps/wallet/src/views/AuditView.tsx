@@ -1,3 +1,4 @@
+import { useLanguage } from "../i18n";
 import { useWallet } from "../store";
 import { formatMinor } from "../money";
 import { DecisionPill, RoutePill, StatePill } from "../components/Badge";
@@ -5,6 +6,7 @@ import { IconAudit } from "../components/Icons";
 import type { Order } from "../types";
 
 export function AuditView() {
+  const { t } = useLanguage();
   const orders = useWallet((s) => s.orders);
   const paymentCalls = orders.reduce((n, o) => n + (o.receipt ? 1 : 0), 0);
   const blocked = orders.filter(
@@ -18,20 +20,20 @@ export function AuditView() {
           <IconAudit width={20} height={20} />
         </div>
         <div className="min-w-0">
-          <div className="label">bank audit view</div>
+          <div className="label">{t("bankAudit")}</div>
           <h2 className="mt-1 text-lg sm:text-xl font-extrabold text-tbc-500">
-            Reviewer summary
+            {t("reviewerSummary")}
           </h2>
         </div>
       </div>
 
       <div className="mt-5 grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5">
         <Stat
-          label="Payment calls"
+          label={t("paymentCalls")}
           value={paymentCalls.toString()}
           tone={paymentCalls === 0 ? "ok" : "accent"}
         />
-        <Stat label="Blocked" value={blocked.length.toString()} />
+        <Stat label={t("blocked")} value={blocked.length.toString()} />
       </div>
 
       {/* Mobile: card list */}
@@ -46,13 +48,13 @@ export function AuditView() {
         <table className="min-w-full text-sm">
           <thead className="bg-tbc-50 text-tbc-400">
             <tr>
-              <Th>Order</Th>
-              <Th>Merchant</Th>
-              <Th>Total</Th>
-              <Th>Route</Th>
-              <Th>Decision</Th>
-              <Th>State</Th>
-              <Th>Receipt</Th>
+              <Th>{t("order")}</Th>
+              <Th>{t("merchant")}</Th>
+              <Th>{t("total")}</Th>
+              <Th>{t("route")}</Th>
+              <Th>{t("decision")}</Th>
+              <Th>{t("state")}</Th>
+              <Th>{t("receipt")}</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-tbc-100 bg-white">
@@ -80,15 +82,14 @@ export function AuditView() {
       </div>
 
       <p className="mt-4 text-sm text-tbc-400 leading-relaxed font-medium">
-        A reviewer identifies the item, merchant, total, reason for review, and
-        the effect of each action. Rejected and blocked orders show zero
-        payment references.
+        {t("auditDescription")}
       </p>
     </section>
   );
 }
 
 function OrderRowCard({ order }: { order: Order }) {
+  const { t } = useLanguage();
   return (
     <li className="rounded-xl border border-tbc-100 bg-tbc-50/60 p-3">
       <div className="flex items-center justify-between gap-2">
@@ -108,7 +109,7 @@ function OrderRowCard({ order }: { order: Order }) {
         <DecisionPill outcome={order.decision?.outcome} />
       </div>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="label">receipt</span>
+        <span className="label">{t("receipt")}</span>
         <span className="mono !text-tbc-500 truncate">
           {order.receipt?.provider_reference ?? "—"}
         </span>

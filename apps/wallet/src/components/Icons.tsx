@@ -78,6 +78,26 @@ export const IconArrow = (p: P) => (
   </svg>
 );
 
+export const IconCheck = (p: P) => (
+  <svg {...base} strokeWidth={2.4} {...p}>
+    <path d="M5 12l5 5 9-11" />
+  </svg>
+);
+
+export const IconX = (p: P) => (
+  <svg {...base} strokeWidth={2.4} {...p}>
+    <path d="M6 6l12 12" />
+    <path d="M18 6L6 18" />
+  </svg>
+);
+
+export const IconArrowLeft = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M19 12H5" />
+    <path d="M11 18l-6-6 6-6" />
+  </svg>
+);
+
 export const IconSearch = (p: P) => (
   <svg {...base} {...p}>
     <circle cx="11" cy="11" r="6.5" />
