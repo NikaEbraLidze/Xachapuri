@@ -9,7 +9,7 @@ def flitt_signature(parameters: Mapping[str, object], secret: str) -> str:
     parts.extend(
         str(value)
         for key, value in sorted(parameters.items())
-        if key != "signature" and value not in (None, "")
+        if key not in {"signature", "response_signature_string"} and value not in (None, "")
     )
     return hashlib.sha1("|".join(parts).encode("utf-8")).hexdigest()
 

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -13,7 +14,7 @@ class PaymentLineItem(BaseModel):
 
 
 class AuthorizedOrder(BaseModel):
-    """Payment input supplied after VeriGuard approves a frozen quote."""
+    """Frozen order quote attached to a VeriGuard authorization."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -28,9 +29,10 @@ class AuthorizedOrder(BaseModel):
     authorization_id: str = Field(min_length=1)
 
     def validate_total(self) -> None:
-        calculated = sum(
-            item.quantity * item.unit_amount_minor for item in self.line_items
-        ) + self.delivery_minor
+        calculated = (
+            sum(item.quantity * item.unit_amount_minor for item in self.line_items)
+            + self.delivery_minor
+        )
         if calculated != self.total_minor:
             raise ValueError("Payment total does not match the authorized quote")
 
@@ -53,9 +55,38 @@ class ProviderPaymentStatus(BaseModel):
 
 
 class PaymentEvent(BaseModel):
+    event_id: str
     order_id: str
+    authorization_id: str | None = None
     provider: Literal["flitt", "stripe"]
     provider_reference: str
     status: Literal["pending", "paid", "declined", "expired", "refunded"]
     amount_minor: int
     currency: str
+
+
+class CheckoutRequest(BaseModel):
+    order: AuthorizedOrder
+    authorization_token: str = Field(min_length=20)
+
+
+class StoredOrder(BaseModel):
+    order: AuthorizedOrder
+    status: Literal[
+        "creating",
+        "awaiting_customer",
+        "pending",
+        "paid",
+        "declined",
+        "expired",
+        "refund_pending",
+        "refunded",
+    ]
+    provider_reference: str | None = None
+    checkout_url: str | None = None
+    updated_at: datetime
+
+
+class RefundRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+    refund_id: str = Field(min_length=8, max_length=80)

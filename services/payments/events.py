@@ -1,3 +1,4 @@
+import hashlib
 from collections.abc import Mapping
 
 import stripe
@@ -23,11 +24,14 @@ def parse_flitt_callback(
         amount = int(str(payload["amount"]))
         currency = str(payload["currency"])
         order_status = str(payload["order_status"])
+        authorization_id = str(payload["merchant_data"])
     except (KeyError, TypeError, ValueError) as exc:
         raise InvalidProviderEvent("Flitt callback is missing required fields") from exc
 
     if merchant_id != expected_merchant_id:
         raise InvalidProviderEvent("Flitt callback merchant does not match configuration")
+    if not authorization_id:
+        raise InvalidProviderEvent("Flitt callback is missing its GAIA authorization ID")
 
     status_map = {
         "approved": "paid",
@@ -41,8 +45,14 @@ def parse_flitt_callback(
     if status is None:
         raise InvalidProviderEvent("Flitt callback contains an unsupported order status")
 
+    event_data = "|".join(
+        str(payload.get(key, ""))
+        for key in ("payment_id", "order_status", "reversal_amount", "amount")
+    )
     return PaymentEvent(
+        event_id="flitt:" + hashlib.sha256(event_data.encode()).hexdigest(),
         order_id=order_id,
+        authorization_id=authorization_id,
         provider="flitt",
         provider_reference=payment_id,
         status=status,
@@ -53,7 +63,7 @@ def parse_flitt_callback(
 
 def parse_stripe_webhook(
     payload: bytes, *, signature_header: str, webhook_secret: str
-) -> PaymentEvent:
+) -> PaymentEvent | None:
     try:
         event = stripe.Webhook.construct_event(payload, signature_header, webhook_secret)
     except (stripe.SignatureVerificationError, ValueError) as exc:
@@ -69,7 +79,7 @@ def parse_stripe_webhook(
     }
     status = status_map.get(event_type)
     if status is None:
-        raise InvalidProviderEvent("Stripe webhook event type is not handled")
+        return None
 
     if event_type == "checkout.session.completed" and data.get("payment_status") != "paid":
         status = "pending"
@@ -77,6 +87,9 @@ def parse_stripe_webhook(
     order_id = data.get("client_reference_id") or data.get("metadata", {}).get("order_id")
     if not order_id:
         raise InvalidProviderEvent("Stripe checkout event is missing the GAIA order ID")
+    authorization_id = data.get("metadata", {}).get("authorization_id")
+    if not authorization_id:
+        raise InvalidProviderEvent("Stripe checkout event is missing its GAIA authorization ID")
 
     amount = data.get("amount_total")
     currency = data.get("currency")
@@ -84,7 +97,9 @@ def parse_stripe_webhook(
         raise InvalidProviderEvent("Stripe checkout event is missing its amount or currency")
 
     return PaymentEvent(
+        event_id=str(event["id"]),
         order_id=str(order_id),
+        authorization_id=str(authorization_id),
         provider="stripe",
         provider_reference=str(data["id"]),
         status=status,

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gaia.example/contracts/payment-authorization.schema.json",
+  "title": "GAIA short-lived payment authorization",
+  "description": "The HMAC-signed token exchanged by VeriGuard and the payment service. The token is an opaque base64url payload and signature separated by a dot; these are the decoded claims.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "authorization_id",
+    "order_id",
+    "quote_id",
+    "merchant_id",
+    "route",
+    "amount_minor",
+    "currency",
+    "order_digest",
+    "iat",
+    "exp"
+  ],
+  "properties": {
+    "authorization_id": { "type": "string", "minLength": 1 },
+    "order_id": { "type": "string", "minLength": 1 },
+    "quote_id": { "type": "string", "minLength": 1 },
+    "merchant_id": { "type": "string", "minLength": 1 },
+    "route": { "enum": ["flitt", "stripe"] },
+    "amount_minor": { "type": "integer", "minimum": 1 },
+    "currency": { "const": "GEL" },
+    "order_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "iat": { "type": "integer", "minimum": 0 },
+    "exp": { "type": "integer", "minimum": 1 }
+  }
+}
