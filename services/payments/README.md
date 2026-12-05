@@ -28,7 +28,7 @@ uv run uvicorn services.payments.main:app --reload --port 8010
 
 `contracts/payment_authorization.py` defines the shared HMAC-SHA256 implementation (re-exported from `services/payments/authorization.py`). It binds `authorization_id`, order and quote IDs, merchant, provider route, total GEL tetri, currency, SHA-256 digest of the canonical order (excluding the authorization ID), issue time, and expiry. The token expires after 90 seconds. VeriGuard should call `create_authorization_token(order, secret=...)` from the shared module. It must never sign a price or quote that differs from the order submitted to payments. Coordinate changes to this contract with Beka and Rohan before editing it.
 
-An order ID is reserved once in SQLite and cannot be reused for different contents. The payment service persists its selected provider, checkout reference, status, and deduplicated events. Flitt callbacks and Stripe webhooks must carry the exact authorization ID; signatures, provider, reference, amount, and currency are checked against the stored order. Stripe retries use an order-based idempotency key. If checkout creation times out before a Stripe session ID is returned, retrying the same order uses that idempotency key; status lookup waits for the returned reference or a signed webhook.
+All services use the one project database configured by `GAIA_DATABASE_PATH` (default `.data/gaia.sqlite3`). The payment service creates and owns its `payment_orders` and `payment_events` tables; other services should add their own tables in this same file and access another service's data through its API rather than writing its tables directly. An order ID is reserved once and cannot be reused for different contents. The payment service persists its selected provider, checkout reference, status, and deduplicated events. Flitt callbacks and Stripe webhooks must carry the exact authorization ID; signatures, provider, reference, amount, and currency are checked against the stored order. Stripe retries use an order-based idempotency key. If checkout creation times out before a Stripe session ID is returned, retrying the same order uses that idempotency key; status lookup waits for the returned reference or a signed webhook.
 
 The APIs are:
 
@@ -37,7 +37,7 @@ The APIs are:
 - `POST /v1/webhooks/flitt` and `POST /v1/webhooks/stripe` — verify and deduplicate provider events.
 - `POST /v1/orders/{order_id}/refund` — request a full refund using `X-GAIA-Refund-Token` and a stable `refund_id`. Retry uncertain requests with the same ID.
 
-The service has a replaceable SQLite development ledger. A production deployment needs the bank's durable database, secret manager, authentication/authorization between internal services, rate limiting, operational alerts, and reconciliation monitoring. Do not expose refund routes directly to end users. Current refund support is full-order only.
+The shared SQLite file is the development ledger and avoids requiring a database server during the hackathon. A production deployment needs the bank's durable database, secret manager, authentication/authorization between internal services, rate limiting, operational alerts, and reconciliation monitoring. Do not expose refund routes directly to end users. Current refund support is full-order only.
 
 ## Independent checks
 

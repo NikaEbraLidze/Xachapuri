@@ -92,6 +92,8 @@ Reject unsupported combinations at startup. A future card checkout governed by a
 
 **Payment-service handoff.** Rohan's API, environment settings, run instructions, and the short-lived authorization contract are documented in [`services/payments/README.md`](services/payments/README.md). Beka should issue its authorization with the same `GAIA_AUTHORIZATION_SECRET` only after its policy and budget checks pass. Coordinate any shared contract changes before either side edits them.
 
+**Shared development database.** Bank-managed mode uses one SQLite database file at `.data/gaia.sqlite3`, configured by `GAIA_DATABASE_PATH`. Each service owns its tables; services should read or change another component's state through that component's API. SQLite keeps the hackathon setup inexpensive and local. Solana Devnet remains authoritative for on-chain mandates and token transfers.
+
 ## Security, recovery and cost
 
 - **Keep money decisions outside the LLM.** Train a linear SVM using word and character TF-IDF features to screen vendor text on CPU. Enforce signed merchant, model or SKU, amount, expiry, and frequency constraints independently. The agent receives no provider signing secrets.

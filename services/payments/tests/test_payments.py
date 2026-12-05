@@ -109,7 +109,7 @@ class EventTests(unittest.TestCase):
 class RepositoryTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
-        db = str(Path(self.temp_dir.name) / "payments.sqlite3")
+        db = str(Path(self.temp_dir.name) / "gaia.sqlite3")
         self.repository = PaymentRepository(db)
 
     def tearDown(self) -> None:

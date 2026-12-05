@@ -18,7 +18,7 @@ from .providers import FlittProvider, PaymentProviderError, StripeProvider
 from .repository import OrderConflict, PaymentRepository, UnknownOrder
 
 settings = PaymentSettings()
-repository = PaymentRepository(settings.payment_database_path)
+repository = PaymentRepository(settings.gaia_database_path)
 app = FastAPI(
     title="GAIA Payment Service",
     description="Sandbox checkout, verified provider events, status lookup, and refunds.",
