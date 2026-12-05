@@ -16,6 +16,7 @@ export interface PurchaseIntent {
   order_id: string;
   mandate_id: string;
   mandate_version: number;
+  agent_id?: string;
   quote_id: string;
   merchant_id: string;
   route: PaymentRoute;
@@ -67,7 +68,11 @@ export type OrderState =
   | "refund_initiated"
   | "refunded"
   | "rejected_by_customer"
-  | "blocked";
+  | "blocked"
+  | "payment_pending"
+  | "revoked"
+  | "expired"
+  | "superseded";
 
 export interface ShoppingRequest {
   request_id: string;
@@ -76,6 +81,7 @@ export interface ShoppingRequest {
   cap_minor: number;
   currency: Currency;
   created_at: string;
+  text?: string;
 }
 
 export interface Order {
@@ -88,6 +94,7 @@ export interface Order {
   receipt?: Receipt;
   state: OrderState;
   audit: AuditEntry[];
+  bank?: { quoteDigest: string; checkoutUrl?: string; authorizationExpiresAt?: string };
 }
 
 export interface AuditEntry {
@@ -96,4 +103,5 @@ export interface AuditEntry {
   event: string;
   detail?: string;
   detailKa?: string;
+  source?: "veriguard";
 }

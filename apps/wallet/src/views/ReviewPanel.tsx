@@ -2,21 +2,27 @@ import { useLanguage } from "../i18n";
 import { useState } from "react";
 import {
   applyLiveDecision,
-  approveReview,
+  canReview,
+  evaluateNewOrder,
   logRecheck,
-  rejectReview,
+  refreshBankOrder,
+  reviewOrder,
   useWallet,
 } from "../store";
 import { diffMinor, formatMinor } from "../money";
 import { DecisionPill, RoutePill } from "../components/Badge";
 import { IconArrow, IconReview } from "../components/Icons";
 import { api, ApiError } from "../api";
+import { bankDemo } from "../bank";
 
 export function ReviewPanel() {
   const { t } = useLanguage();
   const order = useWallet((s) =>
     s.orders.find((o) => o.order_id === s.selectedOrderId)
   );
+  const activeMandate = useWallet(s => s.mandate);
+  const [review, setReview] = useState<"idle" | "busy">("idle");
+  const [reviewError, setReviewError] = useState<string>();
   const [recheck, setRecheck] = useState<
     | { state: "idle" }
     | { state: "loading" }
@@ -34,6 +40,20 @@ export function ReviewPanel() {
   const change = prev
     ? diffMinor(prev.total_minor, order.intent.total_minor)
     : null;
+  const reviewable = canReview(order, activeMandate);
+
+  async function submitReview(action: "approve" | "reject") {
+    if (!order || review === "busy") return;
+    setReview("busy");
+    setReviewError(undefined);
+    try {
+      await reviewOrder(order, action);
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setReview("idle");
+    }
+  }
 
   return (
     <section className="card p-6 md:p-7">
@@ -75,15 +95,20 @@ export function ReviewPanel() {
             setRecheck({ state: "loading" });
             logRecheck(order.order_id);
             try {
-              const result = await api.evaluate({
-                mandate: order.mandate,
-                intent: order.intent,
-                now: new Date().toISOString(),
-              });
-              applyLiveDecision(order.order_id, {
-                outcome: result.outcome,
-                reasons: result.reasons,
-              });
+              if (bankDemo) {
+                if (order.bank) await refreshBankOrder(order.order_id, false);
+                else await evaluateNewOrder(order);
+              } else {
+                const result = await api.evaluate({
+                  mandate: order.mandate,
+                  intent: order.intent,
+                  now: new Date().toISOString(),
+                });
+                applyLiveDecision(order.order_id, {
+                  outcome: result.outcome,
+                  reasons: result.reasons,
+                });
+              }
               setRecheck({ state: "idle" });
             } catch (e) {
               const message =
@@ -164,21 +189,22 @@ export function ReviewPanel() {
       <div className="mt-6 flex items-center gap-2 flex-wrap">
         <button
           className="btn-primary btn-lg"
-          disabled={order.state !== "awaiting_review"}
-          onClick={() => approveReview(order.order_id)}
+          disabled={!reviewable || review === "busy" || recheck.state === "loading"}
+          onClick={() => void submitReview("approve")}
         >
           {t("approve")}
         </button>
         <button
           className="btn-danger btn-lg"
-          disabled={order.state !== "awaiting_review"}
-          onClick={() => rejectReview(order.order_id)}
+          disabled={!reviewable || review === "busy" || recheck.state === "loading"}
+          onClick={() => void submitReview("reject")}
         >
           {t("reject")}
         </button>
       </div>
 
-      {order.state !== "awaiting_review" && (
+      {reviewError && <p role="alert" className="mt-3 text-sm text-red-700">{reviewError}</p>}
+      {!reviewable && (
         <p className="mt-4 text-sm text-tbc-400 font-medium">
           {t("noPendingReview")}
         </p>

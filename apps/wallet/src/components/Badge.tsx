@@ -36,6 +36,10 @@ export function StatePill({ state }: { state: OrderState }) {
       "bg-solana-purple-50 text-solana-purple-700 ring-1 ring-solana-purple-300",
     rejected_by_customer: "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200",
     blocked: "bg-red-50 text-red-700 ring-1 ring-red-300",
+    payment_pending: "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200",
+    revoked: "bg-red-50 text-red-700 ring-1 ring-red-300",
+    expired: "bg-red-50 text-red-700 ring-1 ring-red-300",
+    superseded: "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200",
   };
   return <span className={`pill ${map[state]}`}>{orderStateLabel(state, language)}</span>;
 }

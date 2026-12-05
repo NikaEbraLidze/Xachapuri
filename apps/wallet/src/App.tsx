@@ -10,20 +10,24 @@ import { TimelineView } from "./views/TimelineView";
 import { AuditView } from "./views/AuditView";
 import { CheckoutSuccess } from "./views/CheckoutSuccess";
 import { CheckoutCancel } from "./views/CheckoutCancel";
+import { RequestView } from "./views/RequestView";
+import { bankDemo } from "./bank";
 import {
   IconAudit,
   IconMandate,
   IconReview,
+  IconRequest,
   IconTimeline,
 } from "./components/Icons";
 import { useLocation } from "./router";
 
-type Tab = "timeline" | "review" | "mandate" | "audit";
+type Tab = "customerRequest" | "timeline" | "review" | "mandate" | "audit";
 
 const TABS: {
   id: Tab;
   icon: React.ComponentType<{ width?: number; height?: number }>;
 }[] = [
+  { id: "customerRequest", icon: IconRequest },
   { id: "timeline", icon: IconTimeline },
   { id: "review", icon: IconReview },
   { id: "mandate", icon: IconMandate },
@@ -50,7 +54,9 @@ export function App() {
 
 function WalletHome() {
   const { t } = useLanguage();
-  const [tab, setTab] = useState<Tab>("review");
+  const { search } = useLocation();
+  const requestedTab = new URLSearchParams(search).get("tab") === "timeline" ? "timeline" : undefined;
+  const [tab, setTab] = useState<Tab>(requestedTab ?? (bankDemo ? "customerRequest" : "review"));
   return (
     <main className="flex-1 w-full mx-auto px-4 sm:px-6 xl:px-10 py-4 sm:py-6 grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
       <section className="space-y-4 sm:space-y-6 min-w-0">
@@ -82,10 +88,11 @@ function WalletHome() {
           })}
         </nav>
 
+        {tab === "customerRequest" && <RequestView onSubmitted={() => setTab("review")} />}
         {tab === "timeline" && <TimelineView />}
         {tab === "review" && <ReviewPanel />}
         {tab === "mandate" && <MandateView />}
-        {tab === "audit" && <AuditView />}
+        {tab === "audit" && <AuditView onOpenTimeline={() => setTab("timeline")} />}
       </section>
 
       <aside className="h-fit min-w-0 xl:sticky xl:top-[80px]">
@@ -104,7 +111,7 @@ function AppFooter() {
           {t("footerFixtures")}{" "}
           <span className="mono !text-tbc-500">contracts/fixtures</span>
         </span>
-        <span>{t("footerPayments")}</span>
+        <span>{t(bankDemo ? "bankMode" : "footerPayments")}</span>
       </div>
     </footer>
   );

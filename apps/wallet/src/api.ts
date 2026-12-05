@@ -42,7 +42,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
   init: RequestInit = {},
   { timeoutMs = 4000 }: { timeoutMs?: number } = {}
@@ -63,7 +63,7 @@ async function request<T>(
     const body = text ? (JSON.parse(text) as unknown) : undefined;
     if (!res.ok) {
       throw new ApiError(
-        `${init.method ?? "GET"} ${path} failed: ${res.status}`,
+        responseError(body) ?? `${init.method ?? "GET"} ${path} failed: ${res.status}`,
         res.status,
         body
       );
@@ -79,6 +79,16 @@ async function request<T>(
     );
   } finally {
     clearTimeout(timer);
+  }
+}
+
+function responseError(body: unknown): string | undefined {
+  if (!body || typeof body !== "object" || !("detail" in body)) return;
+  const detail = body.detail;
+  if (typeof detail === "string") return detail;
+  if (detail && typeof detail === "object" && "message" in detail && typeof detail.message === "string") {
+    const reasons = "reasons" in detail && Array.isArray(detail.reasons) ? detail.reasons.join(", ") : "";
+    return reasons ? `${detail.message} (${reasons})` : detail.message;
   }
 }
 
@@ -100,6 +110,6 @@ export const api = {
 // The wallet mandate carries an optional revoked_at that the API doesn't know
 // about, so strip it before sending.
 function toMandatePayload(m: Mandate) {
-  const { revoked_at: _revoked_at, ...rest } = m;
-  return rest;
+  const { mandate_id, version, allowed_merchants, allowed_skus, max_order_minor, currency, expires_at } = m;
+  return { mandate_id, version, allowed_merchants, allowed_skus, max_order_minor, currency, expires_at };
 }

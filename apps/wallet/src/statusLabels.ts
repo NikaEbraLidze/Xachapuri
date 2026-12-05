@@ -13,6 +13,10 @@ const orderStates: Record<OrderState, string> = {
   refunded: "თანხა დაბრუნებულია",
   rejected_by_customer: "მომხმარებელმა უარყო",
   blocked: "დაბლოკილია",
+  payment_pending: "გადახდა მუშავდება",
+  revoked: "მანდატი გაუქმებულია",
+  expired: "ვადა ამოიწურა",
+  superseded: "ჩანაცვლებულია",
 };
 
 const paymentStatuses: Record<OrderStatus, string> = {
@@ -55,6 +59,14 @@ const events = new Map<string, string>([
   ["recheck_requested", "ხელახალი შემოწმება მოთხოვნილია"],
   ["refund_requested", "თანხის დაბრუნება მოთხოვნილია"],
   ["mandate_revoked", "მანდატი გაუქმებულია"],
+  ["mandate_updated", "მანდატი განახლდა"],
+  ["decision", "VeriGuard-ის გადაწყვეტილება"],
+  ["authorization_issued", "ავტორიზაცია გაიცა"],
+  ["authorization_consumed", "ავტორიზაცია გამოყენებულია"],
+  ["authorization_expired", "ავტორიზაციის ვადა ამოიწურა"],
+  ["checkout_created", "გადახდის ბმული შეიქმნა"],
+  ["checkout_recovered", "გადახდის ბმული აღდგა"],
+  ["payment_outcome", "გადახდის შედეგი"],
   ...Object.entries(decisions).map(([outcome, label]): [string, string] => [
     `live_decision_${outcome}`, `VeriGuard-ის შემოწმება · ${label}`,
   ]),

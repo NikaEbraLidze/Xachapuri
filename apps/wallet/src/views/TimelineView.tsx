@@ -4,8 +4,11 @@ import { useState } from "react";
 import {
   applyPaymentStatus,
   cancelCheckout,
+  canCheckout,
   completePayment,
   initiateRefund,
+  refreshBankOrder,
+  startBankCheckout,
   useWallet,
 } from "../store";
 import { formatMinor } from "../money";
@@ -15,6 +18,7 @@ import type { AuditEntry } from "../types";
 import { navigate } from "../router";
 import { paymentsApi } from "../payments";
 import { ApiError } from "../api";
+import { bankDemo } from "../bank";
 
 const ACTOR_DOT: Record<AuditEntry["actor"], string> = {
   customer: "bg-tbc-500 shadow-[0_0_10px_rgba(11,56,157,0.55)]",
@@ -37,6 +41,7 @@ export function TimelineView() {
   const order = useWallet((s) =>
     s.orders.find((o) => o.order_id === s.selectedOrderId)
   );
+  const mandate = useWallet(s => s.mandate);
   const [refresh, setRefresh] = useState<
     | { state: "idle" }
     | { state: "loading" }
@@ -46,25 +51,40 @@ export function TimelineView() {
   if (!order) return null;
 
   const total = order.intent.total_minor;
-  const canPay = order.state === "authorized";
+  const canPay = canCheckout(order, mandate);
   const canRefund = order.state === "paid";
-  const canReconcile = order.intent.route !== "solana_devnet";
+  const canReconcile = bankDemo ? Boolean(order.bank) : order.intent.route !== "solana_devnet";
 
   async function reconcile() {
     if (!order) return;
     setRefresh({ state: "loading" });
     try {
-      const stored = await paymentsApi.getOrder(order.order_id);
-      applyPaymentStatus(order.order_id, {
-        status: stored.status,
-        provider_reference: stored.provider_reference,
-        updated_at: stored.updated_at,
-      });
+      if (bankDemo) {
+        await refreshBankOrder(order.order_id);
+      } else {
+        const stored = await paymentsApi.getOrder(order.order_id);
+        applyPaymentStatus(order.order_id, {
+          status: stored.status,
+          provider_reference: stored.provider_reference,
+          updated_at: stored.updated_at,
+        });
+      }
       setRefresh({ state: "idle" });
     } catch (e) {
       const message =
         e instanceof ApiError ? e.message : (e as Error).message;
       setRefresh({ state: "error", message });
+    }
+  }
+
+  async function checkout() {
+    if (!order) return;
+    setRefresh({ state: "loading" });
+    try {
+      await startBankCheckout(order);
+    } catch (error) {
+      await refreshBankOrder(order.order_id, false).catch(() => undefined);
+      setRefresh({ state: "error", message: error instanceof Error ? error.message : String(error) });
     }
   }
 
@@ -97,6 +117,15 @@ export function TimelineView() {
       </div>
 
       <div className="mt-6 flex items-center gap-2 flex-wrap">
+        {bankDemo && canPay && (
+          <button className="btn-primary" disabled={refresh.state === "loading"} onClick={() => void checkout()}>
+            {t("openCheckout")}
+          </button>
+        )}
+        {bankDemo && order.state === "payment_pending" && order.bank?.checkoutUrl && (
+          <a className="btn-ghost" href={order.bank.checkoutUrl}>{t("resumeCheckout")}</a>
+        )}
+        {!bankDemo && <>
         <button
           className="btn-primary"
           disabled={!canPay}
@@ -111,7 +140,7 @@ export function TimelineView() {
           }}
         >
           <IconReceipt width={14} height={14} />
-          {t("completeFlitt")}
+          {t("simulateReceipt")}
         </button>
         <button
           className="btn-ghost"
@@ -135,6 +164,7 @@ export function TimelineView() {
         >
           {t("requestRefund")}
         </button>
+        </>}
         <button
           className="btn-ghost"
           disabled={!canReconcile || refresh.state === "loading"}
@@ -155,11 +185,12 @@ export function TimelineView() {
             title={refresh.message}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-            {t("paymentsUnreachable")}
+            {t("orderUpdateFailed")}
           </span>
         )}
       </div>
 
+      {bankDemo && canRefund && <p className="mt-3 text-sm text-tbc-400">{t("bankRefundHelp")}</p>}
       <ol className="mt-8 relative border-l-2 border-tbc-100 pl-6 sm:pl-8 space-y-6">
         {order.audit.map((entry, i) => {
           const detail =

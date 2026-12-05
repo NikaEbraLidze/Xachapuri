@@ -100,6 +100,13 @@ export const sampleOrders: Order[] = [
     },
     audit: auditFor(changed.intent.order_id, [
       {
+        at: "2026-12-05T11:58:12Z",
+        actor: "customer",
+        event: "request_created",
+        detail: requests[0].text_en,
+        detailKa: requests[0].text_ka,
+      },
+      {
         at: "2026-12-05T12:01:10Z",
         actor: "agent",
         event: "quote_changed",
