@@ -1,0 +1,33 @@
+{$DOMAIN:localhost} {
+    encode gzip
+
+    handle_path /api/gatekeeper/* {
+        reverse_proxy gatekeeper:8000
+    }
+
+    handle_path /api/solana/* {
+        reverse_proxy solana-adapter:8005
+    }
+
+    # Uncomment as teammate services come online:
+    #
+    # handle /webhooks/flitt* {
+    #     reverse_proxy payments:8002
+    # }
+    #
+    # handle /webhooks/stripe* {
+    #     reverse_proxy payments:8002
+    # }
+    #
+    # handle_path /api/agent/* {
+    #     reverse_proxy agent:8003
+    # }
+    #
+    # handle {
+    #     reverse_proxy wallet:5173
+    # }
+
+    handle {
+        respond "GAIA Agent Wallet API gateway is running" 200
+    }
+}
