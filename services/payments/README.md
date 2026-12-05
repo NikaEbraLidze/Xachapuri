@@ -55,6 +55,7 @@ Use a Flitt test card and Stripe test card only. The team must verify actual san
 ## Sandbox verification record
 
 - Flitt test mode: a 1.00 GEL order was paid with the documented test card, reconciled to `paid`, and fully refunded to `refunded`.
+- Gatekeeper handoff: a 1.00 GEL test-mode checkout passed through VeriGuard, the payment service, and Flitt. The 3-D Secure test flow completed, Flitt reported `paid`, and VeriGuard reconciliation captured the reservation. This run did not test delivery of a live provider callback.
 - Flitt decline: the hosted checkout displayed `Declined`. With delayed checkout enabled, Flitt's status API returned `processing` plus refusal code `1097`; GAIA now treats a processing response with a non-empty refusal code as declined. The callback parser follows the same rule.
 - Callback route: a locally signed callback and duplicate delivery were accepted once and deduplicated. A live provider-to-service callback still needs an HTTPS callback URL; this run confirmed the order with Flitt's signed status API instead.
 - Checkout return: the test browser returned to `localhost:5173/checkout/success`, where no wallet frontend was running. Configure the real wallet success and cancel URLs when that frontend is available.
