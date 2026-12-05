@@ -12,6 +12,7 @@ class AgentSettings(BaseSettings):
     )
 
     agent_host: str = Field(default="0.0.0.0", alias="AGENT_HOST")
+    agent_id: str = Field(default="gaia-shopper-demo", min_length=1, alias="AGENT_ID")
     agent_port: int = Field(default=8003, alias="AGENT_PORT")
     gemini_api_key: str | None = Field(default=None, alias="GEMINI_API_KEY")
     agent_gemini_model: str = Field(default="gemini-4-neon", alias="AGENT_GEMINI_MODEL")

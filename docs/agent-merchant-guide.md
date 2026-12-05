@@ -141,6 +141,7 @@ If `MERCHANT_ADMIN_TOKEN` is set in `.env`, every `/admin/*` request needs the h
 ## For teammates
 
 - **Beka (VeriGuard):**
+  - The agent sends `agent_id` from `AGENT_ID` (default `gaia-shopper-demo`). It must match the mandate grant's `agent_id`.
   - `PurchaseIntent` has a new optional `quote_digest` (64 hex characters or `null`) in `contracts/purchase-intent.schema.json` and `services/gatekeeper/models.py`.
   - An old gatekeeper returns 422 for this field, so restart it.
   - The agent's own reason codes in the table above do not come from VeriGuard.

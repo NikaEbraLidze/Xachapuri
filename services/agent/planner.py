@@ -287,11 +287,13 @@ def _build_purchase_intent(
     mandate: Mandate,
     quote: Quote,
     route: str,
+    agent_id: str,
 ) -> PurchaseIntent:
     return PurchaseIntent(
         order_id=order_id,
         mandate_id=mandate.mandate_id,
         mandate_version=mandate.version,
+        agent_id=agent_id,
         quote_id=quote.quote_id,
         quote_digest=quote.quote_digest,
         merchant_id=quote.merchant_id,
@@ -849,6 +851,7 @@ class ShoppingAgent:
 
         if selected_quote is not None:
             intent = _build_purchase_intent(
+                agent_id=self._settings.agent_id,
                 order_id=order_id,
                 mandate=request.mandate,
                 quote=selected_quote,
@@ -1092,6 +1095,7 @@ class ShoppingAgent:
             )
 
         new_intent = _build_purchase_intent(
+            agent_id=self._settings.agent_id,
             order_id=prior.order_id,
             mandate=prior.mandate,
             quote=new_quote,
