@@ -110,7 +110,7 @@ services:
       MERCHANT_MCP_URL: ${MERCHANT_MCP_URL:-http://merchant:8004/mcp}
       VERIGUARD_BASE_URL: ${VERIGUARD_BASE_URL:-http://gatekeeper:8000}
     ports:
-      - "8003:8003"
+      - "127.0.0.1:8003:8003"
     depends_on:
       gatekeeper:
         condition: service_healthy
@@ -150,7 +150,7 @@ services:
     env_file:
       - .env
     ports:
-      - "8004:8004"
+      - "127.0.0.1:8004:8004"
     healthcheck:
       test:
         [

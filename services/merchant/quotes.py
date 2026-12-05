@@ -33,6 +33,29 @@ def compute_quote_digest(
     return hashlib.sha256(encoded).hexdigest()
 
 
+def with_expiry(quote: Quote, *, status: str, quote_expires_at: datetime) -> Quote:
+    """Copy a quote with a new status/expiry and a digest recomputed over the new terms."""
+    digest = compute_quote_digest(
+        merchant_id=quote.merchant_id,
+        currency=quote.currency,
+        items=quote.items,
+        delivery_minor=quote.delivery_minor,
+        total_minor=quote.total_minor,
+        quote_expires_at=quote_expires_at,
+    )
+    return quote.model_copy(
+        update={"status": status, "quote_expires_at": quote_expires_at, "quote_digest": digest}
+    )
+
+
+def merge_quote_items(items: list[QuoteRequestItem]) -> list[QuoteRequestItem]:
+    """Combine repeated SKUs so stock is checked against the total requested quantity."""
+    totals: dict[str, int] = {}
+    for item in items:
+        totals[item.sku] = totals.get(item.sku, 0) + item.quantity
+    return [QuoteRequestItem(sku=sku, quantity=qty) for sku, qty in totals.items()]
+
+
 class QuoteEngine:
     """Creates, persists, and re-validates time-bound merchant quotes in integer tetri."""
 
@@ -55,6 +78,7 @@ class QuoteEngine:
     ) -> Quote:
         if not items:
             raise ValueError("At least one item is required to create a quote.")
+        items = merge_quote_items(items)
 
         merchant = await self._catalog.get_merchant_profile(merchant_id)
         if merchant is None:
@@ -138,22 +162,23 @@ class QuoteEngine:
         current = (now or datetime.now(UTC)).astimezone(UTC)
         state = self._store.get_scenario_state()
 
-        if state.force_expire_quotes or existing.quote_expires_at.astimezone(UTC) <= current:
-            expired = existing.model_copy(
-                update={
-                    "status": "expired",
-                    "quote_expires_at": (
-                        current - timedelta(seconds=1)
-                        if state.force_expire_quotes
-                        else existing.quote_expires_at
-                    ),
-                }
-            )
+        # A quote replaced by a revised one (status price_changed) must never become payable
+        # again, even if prices later return to the original terms.
+        superseded = existing.status == "price_changed"
+        if (
+            superseded
+            or state.force_expire_quotes
+            or existing.quote_expires_at.astimezone(UTC) <= current
+        ):
+            expires_at = existing.quote_expires_at.astimezone(UTC)
+            if expires_at > current:
+                expires_at = current - timedelta(seconds=1)
+            expired = with_expiry(existing, status="expired", quote_expires_at=expires_at)
             self._store.save_quote(expired)
             return QuoteRefreshResult(
                 original_quote_id=existing.quote_id,
                 status="expired",
-                reasons=["quote_expired"],
+                reasons=["quote_superseded"] if superseded else ["quote_expired"],
                 previous_total_minor=existing.total_minor,
                 current_total_minor=None,
                 price_delta_minor=None,
@@ -220,6 +245,10 @@ class QuoteEngine:
                 quote=revised,
             )
 
+        if existing.status != "valid":
+            # e.g. stock came back after an out_of_stock refresh
+            existing = existing.model_copy(update={"status": "valid"})
+            self._store.save_quote(existing)
         return QuoteRefreshResult(
             original_quote_id=existing.quote_id,
             status="valid",

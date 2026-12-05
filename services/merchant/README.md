@@ -28,6 +28,8 @@ uv run python -m services.merchant.mcp_server --transport stdio
 
 ## Demo Scenario Controls (`/admin/scenarios/{preset}`)
 
+Set `MERCHANT_ADMIN_TOKEN` to require an `X-Admin-Token` header on `/admin/*` (unset = open, for local demos only). Refreshing a quote that was replaced by a revised one returns `expired` / `quote_superseded`; repeated SKUs in `create_quote` are merged before the stock check, and the digest is recomputed whenever a quote's expiry changes.
+
 Use these endpoints to trigger failure/replanning cases during demos without restarting the server:
 
 - `POST /admin/scenarios/reset` — Clean default state (`ssd-1tb-demo` = 13,500 tetri / 135 GEL, malicious listing enabled).

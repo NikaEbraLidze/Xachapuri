@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import hmac
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 
 from .mcp_server import create_mcp_server
 from .models import CatalogOffer, MerchantProfile, Quote, QuoteRefreshResult, ScenarioState
@@ -31,6 +32,12 @@ def create_app(runtime: MerchantRuntime | None = None) -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
     )
+
+    def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
+        expected = rt.settings.merchant_admin_token
+        if expected and not (x_admin_token and hmac.compare_digest(x_admin_token, expected)):
+            raise HTTPException(status_code=401, detail="Admin token required.")
+
     application.state.runtime = rt
     application.state.mcp = mcp
 
@@ -84,14 +91,18 @@ def create_app(runtime: MerchantRuntime | None = None) -> FastAPI:
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    @application.get("/admin/scenarios")
+    @application.get("/admin/scenarios", dependencies=[Depends(require_admin)])
     def get_scenarios() -> dict[str, Any]:
         return {
             "state": rt.store.get_scenario_state().model_dump(mode="json"),
             "supported_presets": list(SUPPORTED_SCENARIOS),
         }
 
-    @application.post("/admin/scenarios/{preset}", response_model=ScenarioState)
+    @application.post(
+        "/admin/scenarios/{preset}",
+        response_model=ScenarioState,
+        dependencies=[Depends(require_admin)],
+    )
     def trigger_scenario(preset: str) -> ScenarioState:
         try:
             return apply_scenario(rt.store, preset)
