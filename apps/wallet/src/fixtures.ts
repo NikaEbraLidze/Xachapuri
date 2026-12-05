@@ -1,5 +1,5 @@
-import cleanFixture from "@contracts/fixtures/ssd-clean-order.json";
-import changedFixture from "@contracts/fixtures/ssd-changed-quote.json";
+import cleanFixture from "../../../contracts/fixtures/ssd-clean-order.json";
+import changedFixture from "../../../contracts/fixtures/ssd-changed-quote.json";
 import type {
   AuditEntry,
   Mandate,

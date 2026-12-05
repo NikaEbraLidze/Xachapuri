@@ -104,6 +104,30 @@ export function completePayment(order_id: string) {
   }));
 }
 
+export function cancelCheckout(order_id: string, reason = "user_abort") {
+  updateOrder(order_id, (o) => ({
+    ...o,
+    audit: [
+      ...o.audit,
+      stamp(
+        "customer",
+        "checkout_canceled",
+        `Customer canceled checkout · reason=${reason} · zero payment calls`
+      ),
+    ],
+  }));
+}
+
+export function logRecheck(order_id: string) {
+  updateOrder(order_id, (o) => ({
+    ...o,
+    audit: [
+      ...o.audit,
+      stamp("customer", "recheck_requested", "Re-check with VeriGuard"),
+    ],
+  }));
+}
+
 export function initiateRefund(order_id: string) {
   updateOrder(order_id, (o) => ({
     ...o,
@@ -131,6 +155,67 @@ export function revokeMandate() {
 
 export function restoreMandate() {
   set({ ...state, mandate: { ...state.mandate, revoked_at: null } });
+}
+
+export function applyPaymentStatus(
+  order_id: string,
+  reconciled: {
+    status:
+      | "creating"
+      | "awaiting_customer"
+      | "pending"
+      | "paid"
+      | "declined"
+      | "expired"
+      | "refund_pending"
+      | "refunded";
+    provider_reference: string | null;
+    updated_at: string;
+  }
+) {
+  updateOrder(order_id, (o) => {
+    const walletState: OrderState | null =
+      reconciled.status === "paid"
+        ? "paid"
+        : reconciled.status === "declined"
+        ? "declined"
+        : reconciled.status === "expired"
+        ? "declined"
+        : reconciled.status === "refund_pending"
+        ? "refund_initiated"
+        : reconciled.status === "refunded"
+        ? "refunded"
+        : null;
+
+    const nextReceipt =
+      reconciled.status === "paid" && reconciled.provider_reference
+        ? {
+            order_id: o.order_id,
+            route: o.intent.route,
+            provider_reference: reconciled.provider_reference,
+            amount_minor: o.intent.total_minor,
+            currency: o.intent.currency,
+            status: "paid" as const,
+            recorded_at: reconciled.updated_at,
+          }
+        : o.receipt;
+
+    return {
+      ...o,
+      state: walletState ?? o.state,
+      receipt: nextReceipt,
+      audit: [
+        ...o.audit,
+        stamp(
+          "payment",
+          `reconciled_${reconciled.status}`,
+          reconciled.provider_reference
+            ? `provider_ref=${reconciled.provider_reference}`
+            : "no provider reference yet"
+        ),
+      ],
+    };
+  });
 }
 
 export function applyLiveDecision(

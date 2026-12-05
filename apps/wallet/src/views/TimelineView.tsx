@@ -1,8 +1,18 @@
-import { completePayment, initiateRefund, useWallet } from "../store";
+import { useState } from "react";
+import {
+  applyPaymentStatus,
+  cancelCheckout,
+  completePayment,
+  initiateRefund,
+  useWallet,
+} from "../store";
 import { formatMinor } from "../money";
 import { RoutePill, StatePill } from "../components/Badge";
-import { IconReceipt, IconTimeline } from "../components/Icons";
+import { IconReceipt, IconTimeline, IconX } from "../components/Icons";
 import type { AuditEntry } from "../types";
+import { navigate } from "../router";
+import { paymentsApi } from "../payments";
+import { ApiError } from "../api";
 
 const ACTOR_DOT: Record<AuditEntry["actor"], string> = {
   customer: "bg-tbc-500 shadow-[0_0_10px_rgba(11,56,157,0.55)]",
@@ -24,11 +34,36 @@ export function TimelineView() {
   const order = useWallet((s) =>
     s.orders.find((o) => o.order_id === s.selectedOrderId)
   );
+  const [refresh, setRefresh] = useState<
+    | { state: "idle" }
+    | { state: "loading" }
+    | { state: "error"; message: string }
+  >({ state: "idle" });
+
   if (!order) return null;
 
   const total = order.intent.total_minor;
   const canPay = order.state === "authorized";
   const canRefund = order.state === "paid";
+  const canReconcile = order.intent.route !== "solana_devnet";
+
+  async function reconcile() {
+    if (!order) return;
+    setRefresh({ state: "loading" });
+    try {
+      const stored = await paymentsApi.getOrder(order.order_id);
+      applyPaymentStatus(order.order_id, {
+        status: stored.status,
+        provider_reference: stored.provider_reference,
+        updated_at: stored.updated_at,
+      });
+      setRefresh({ state: "idle" });
+    } catch (e) {
+      const message =
+        e instanceof ApiError ? e.message : (e as Error).message;
+      setRefresh({ state: "error", message });
+    }
+  }
 
   return (
     <section className="card p-6 md:p-7">
@@ -62,10 +97,33 @@ export function TimelineView() {
         <button
           className="btn-primary"
           disabled={!canPay}
-          onClick={() => completePayment(order.order_id)}
+          onClick={() => {
+            completePayment(order.order_id);
+            const params = new URLSearchParams({
+              order_id: order.order_id,
+              amount_minor: String(order.intent.total_minor),
+              provider: order.intent.route,
+            });
+            navigate(`/checkout/success?${params.toString()}`);
+          }}
         >
           <IconReceipt width={14} height={14} />
-          Simulate Flitt receipt
+          Complete Flitt checkout
+        </button>
+        <button
+          className="btn-ghost"
+          disabled={!canPay}
+          onClick={() => {
+            cancelCheckout(order.order_id, "user_abort");
+            const params = new URLSearchParams({
+              order_id: order.order_id,
+              reason: "user_abort",
+            });
+            navigate(`/checkout/cancel?${params.toString()}`);
+          }}
+        >
+          <IconX width={14} height={14} />
+          Cancel checkout
         </button>
         <button
           className="btn-ghost"
@@ -74,6 +132,29 @@ export function TimelineView() {
         >
           Request refund
         </button>
+        <button
+          className="btn-ghost"
+          disabled={!canReconcile || refresh.state === "loading"}
+          title={
+            canReconcile
+              ? "GET /v1/orders/{order_id} on the payments service"
+              : "Solana orders reconcile via the Solana adapter instead"
+          }
+          onClick={reconcile}
+        >
+          {refresh.state === "loading"
+            ? "Refreshing…"
+            : "Refresh from payments"}
+        </button>
+        {refresh.state === "error" && (
+          <span
+            className="pill bg-red-50 text-red-700 ring-1 ring-red-300"
+            title={refresh.message}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+            payments unreachable
+          </span>
+        )}
       </div>
 
       <ol className="mt-8 relative border-l-2 border-tbc-100 pl-6 sm:pl-8 space-y-6">

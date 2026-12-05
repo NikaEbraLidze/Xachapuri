@@ -1,6 +1,12 @@
+import { useState } from "react";
 import { restoreMandate, revokeMandate, useWallet } from "../store";
 import { formatMinor } from "../money";
-import { IconMandate, IconRevoke } from "./Icons";
+import { IconMandate, IconRevoke, IconSearch } from "./Icons";
+import { useSolanaStatus } from "../useSolana";
+import { usePaymentsStatus } from "../usePayments";
+import { ApiError } from "../api";
+import { solanaApi, type SolanaMandateStatus } from "../solana";
+import { IconReceipt } from "./Icons";
 
 export function ContextRail() {
   const mandate = useWallet((s) => s.mandate);
@@ -85,28 +91,284 @@ export function ContextRail() {
         </p>
       </section>
 
-      <section className="card p-6 relative overflow-hidden">
-        <div className="absolute -top-16 -right-16 w-44 h-44 rounded-full bg-solana-purple-100 blur-3xl opacity-80" />
-        <div className="relative">
+      <PaymentsCard />
+
+      <SolanaCard />
+    </div>
+  );
+}
+
+function PaymentsCard() {
+  const status = usePaymentsStatus();
+  const provider =
+    status.state === "online"
+      ? status.profile.payment_provider ?? status.profile.provider
+      : undefined;
+  return (
+    <section className="card p-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-10 h-10 rounded-xl bg-tbc-100 text-tbc-500 flex items-center justify-center">
+            <IconReceipt width={18} height={18} />
+          </div>
+          <div className="label">payments service</div>
+        </div>
+        <StatusPill
+          state={status.state === "online" ? "online" : status.state}
+          errorHint={status.state === "offline" ? status.error : undefined}
+        />
+      </div>
+
+      <div className="mt-4 space-y-2.5 text-sm">
+        <RowKV k="base" v="http://127.0.0.1:8010" mono />
+        <RowKV k="provider" v={provider ?? "—"} />
+        {status.state === "online" && (
+          <RowKV k="checked" v={status.checkedAt} mono />
+        )}
+      </div>
+
+      {status.state === "offline" && (
+        <p className="mt-4 text-[11px] text-tbc-400 font-medium leading-snug">
+          Start Rohan's service to reconcile orders:
+          <br />
+          <span className="mono !text-tbc-500 break-all">
+            uv run uvicorn services.payments.main:app --port 8010
+          </span>
+        </p>
+      )}
+
+      <p className="mt-3 text-[11px] leading-relaxed text-tbc-400">
+        The wallet reconciles order status via <span className="mono !text-tbc-500">GET /v1/orders/&#123;id&#125;</span>.
+        Checkout creation and refunds are not called from the browser.
+      </p>
+    </section>
+  );
+}
+
+function StatusPill({
+  state,
+  errorHint,
+}: {
+  state: "loading" | "online" | "offline";
+  errorHint?: string;
+}) {
+  if (state === "loading") {
+    return (
+      <span className="pill bg-tbc-100 text-tbc-400 ring-1 ring-tbc-200">
+        <span className="w-1.5 h-1.5 rounded-full bg-tbc-300 animate-pulse" />
+        checking
+      </span>
+    );
+  }
+  if (state === "offline") {
+    return (
+      <span
+        className="pill bg-red-50 text-red-700 ring-1 ring-red-300"
+        title={errorHint}
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+        offline
+      </span>
+    );
+  }
+  return (
+    <span className="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300">
+      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]" />
+      online
+    </span>
+  );
+}
+
+function SolanaCard() {
+  const status = useSolanaStatus();
+  const [pda, setPda] = useState("");
+  const [lookup, setLookup] = useState<
+    | { state: "idle" }
+    | { state: "loading" }
+    | { state: "ok"; data: SolanaMandateStatus }
+    | { state: "error"; message: string }
+  >({ state: "idle" });
+
+  async function doLookup(e: React.FormEvent) {
+    e.preventDefault();
+    const value = pda.trim();
+    if (!value) return;
+    setLookup({ state: "loading" });
+    try {
+      const data = await solanaApi.mandateStatus(value);
+      setLookup({ state: "ok", data });
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : (err as Error).message;
+      setLookup({ state: "error", message });
+    }
+  }
+
+  return (
+    <section className="card p-6 relative overflow-hidden">
+      <div className="absolute -top-16 -right-16 w-44 h-44 rounded-full bg-solana-purple-100 blur-3xl opacity-80" />
+      <div className="relative">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-solana-purple shadow-[0_0_10px_rgba(153,69,255,0.8)]" />
             <div className="label !text-solana-purple-700">solana devnet</div>
           </div>
-          <div className="mt-2 text-lg text-tbc-500 font-extrabold">
-            Program-controlled mandate
-          </div>
-          <p className="mt-2 text-sm text-tbc-400 leading-relaxed">
-            A Solana-routed order enforces merchant, mint, amount and expiry
-            on-chain. The wallet shows the same mandate shape here.
-          </p>
-          <div className="mt-4 flex items-center justify-between gap-2">
-            <span className="label">status</span>
-            <span className="pill bg-solana-purple-100 text-solana-purple-700 ring-1 ring-solana-purple-400">
-              waiting on Ibrahim
-            </span>
-          </div>
+          <AdapterPill status={status} />
         </div>
-      </section>
+
+        <div className="mt-2 text-lg text-tbc-500 font-extrabold">
+          Program-controlled mandate
+        </div>
+        <p className="mt-2 text-sm text-tbc-400 leading-relaxed">
+          A Solana-routed order enforces merchant, mint, amount and expiry
+          on-chain. Paste a mandate PDA to query its on-chain state.
+        </p>
+
+        {status.state === "online" && (
+          <div className="mt-3 text-xs text-tbc-400 font-medium break-all">
+            <span className="label !text-xs">rpc</span>{" "}
+            <span className="mono !text-tbc-500">{status.health.rpc_url}</span>
+          </div>
+        )}
+
+        <form onSubmit={doLookup} className="mt-4">
+          <label className="label block mb-1.5">Mandate PDA</label>
+          <div className="relative">
+            <IconSearch
+              width={14}
+              height={14}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-solana-purple-600 pointer-events-none"
+            />
+            <input
+              type="text"
+              value={pda}
+              onChange={(e) => setPda(e.target.value)}
+              placeholder="base58 address…"
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-solana-purple-200 font-mono tabular text-xs text-tbc-500 placeholder:text-tbc-300 focus:outline-none focus:border-solana-purple-500 focus:ring-2 focus:ring-solana-purple-200"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={
+              status.state !== "online" ||
+              !pda.trim() ||
+              lookup.state === "loading"
+            }
+            className="btn bg-solana-purple text-white hover:bg-solana-purple-600 disabled:opacity-40 disabled:pointer-events-none mt-2 w-full justify-center"
+          >
+            {lookup.state === "loading"
+              ? "Fetching on-chain…"
+              : status.state === "online"
+              ? "Fetch status"
+              : "Adapter offline"}
+          </button>
+          {status.state === "offline" && (
+            <p className="mt-2 text-[11px] text-tbc-400 font-medium leading-snug">
+              Start Ibrahim's adapter to look up a PDA:
+              <br />
+              <span className="mono !text-tbc-500 break-all">
+                uv run uvicorn solana.adapter.main:app --port 8005
+              </span>
+            </p>
+          )}
+        </form>
+
+        {lookup.state === "error" && (
+          <div className="mt-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700 font-semibold break-all">
+            {lookup.message}
+          </div>
+        )}
+
+        {lookup.state === "ok" && (
+          <MandateReadout data={lookup.data} />
+        )}
+      </div>
+    </section>
+  );
+}
+
+function AdapterPill({
+  status,
+}: {
+  status: ReturnType<typeof useSolanaStatus>;
+}) {
+  if (status.state === "loading") {
+    return (
+      <span className="pill bg-tbc-100 text-tbc-400 ring-1 ring-tbc-200">
+        <span className="w-1.5 h-1.5 rounded-full bg-tbc-300 animate-pulse" />
+        checking
+      </span>
+    );
+  }
+  if (status.state === "offline") {
+    return (
+      <span
+        className="pill bg-red-50 text-red-700 ring-1 ring-red-300"
+        title={status.error}
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+        adapter offline
+      </span>
+    );
+  }
+  return (
+    <span
+      className="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300"
+      title={`checked ${status.checkedAt}`}
+    >
+      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]" />
+      adapter online
+    </span>
+  );
+}
+
+function MandateReadout({ data }: { data: SolanaMandateStatus }) {
+  const dailyPct =
+    data.daily_limit_minor > 0
+      ? Math.min(100, (data.spent_today_minor / data.daily_limit_minor) * 100)
+      : 0;
+  return (
+    <div className="mt-4 rounded-xl border border-solana-purple-200 bg-white/70 p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="label">on-chain</div>
+        {data.revoked ? (
+          <span className="pill bg-red-50 text-red-700 ring-1 ring-red-300">
+            revoked
+          </span>
+        ) : (
+          <span className="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300">
+            active
+          </span>
+        )}
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between text-xs text-tbc-400 font-semibold">
+          <span>spent today</span>
+          <span className="tabular text-tbc-500">
+            {formatMinor(data.spent_today_minor)} /{" "}
+            {formatMinor(data.daily_limit_minor)}
+          </span>
+        </div>
+        <div className="mt-1.5 h-2 rounded-full bg-tbc-100 overflow-hidden">
+          <div
+            className="h-full bg-solana-purple rounded-full"
+            style={{ width: `${dailyPct}%` }}
+          />
+        </div>
+      </div>
+
+      <dl className="space-y-2 text-xs">
+        <RowKV k="version" v={`v${data.version}`} />
+        <RowKV k="max per order" v={formatMinor(data.max_order_minor)} />
+        <RowKV k="merchant" v={data.merchant} mono />
+        <RowKV k="mint" v={data.mint} mono />
+        <RowKV k="executor" v={data.executor} mono />
+        <RowKV k="expires" v={data.expires_at} mono />
+        {data.revoked && data.revoked_at && (
+          <RowKV k="revoked at" v={data.revoked_at} mono />
+        )}
+      </dl>
     </div>
   );
 }

@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { applyLiveDecision, approveReview, rejectReview, useWallet } from "../store";
+import {
+  applyLiveDecision,
+  approveReview,
+  logRecheck,
+  rejectReview,
+  useWallet,
+} from "../store";
 import { diffMinor, formatMinor } from "../money";
 import { DecisionPill, RoutePill } from "../components/Badge";
 import { IconArrow, IconReview } from "../components/Icons";
@@ -65,6 +71,7 @@ export function ReviewPanel() {
           disabled={recheck.state === "loading"}
           onClick={async () => {
             setRecheck({ state: "loading" });
+            logRecheck(order.order_id);
             try {
               const result = await api.evaluate({
                 mandate: order.mandate,
