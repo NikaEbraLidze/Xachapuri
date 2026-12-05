@@ -17,7 +17,7 @@ class PaymentSettings(BaseSettings):
     stripe_webhook_secret: SecretStr | None = None
     gaia_authorization_secret: SecretStr | None = None
     gaia_refund_secret: SecretStr | None = None
-    payment_database_path: str = ".data/payments.sqlite3"
+    gaia_database_path: str = ".data/gaia.sqlite3"
     payment_public_base_url: str | None = None
     checkout_success_url: str = "http://localhost:5173/checkout/success"
     checkout_cancel_url: str = "http://localhost:5173/checkout/cancel"
