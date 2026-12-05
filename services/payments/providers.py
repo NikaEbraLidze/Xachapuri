@@ -63,10 +63,15 @@ class FlittProvider:
             {"version": "1.0.1", "order_id": order.order_id},
         )
         order_status = str(response.get("order_status", ""))
+        response_code = str(response.get("response_code") or "")
         actual_amount = int(str(response.get("actual_amount") or response.get("amount") or 0))
         reversal_amount = int(str(response.get("reversal_amount") or 0))
         if order_status == "approved" and actual_amount > 0 and reversal_amount >= actual_amount:
             status = "refunded"
+        elif order_status == "processing" and response_code:
+            # Flitt delayed orders report a declined attempt as "processing"
+            # until the order lifetime expires; the refusal code is definitive.
+            status = "declined"
         else:
             status = {
                 "created": "pending",

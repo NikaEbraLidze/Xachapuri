@@ -30,6 +30,8 @@ uv run uvicorn services.payments.main:app --reload --port 8010
 
 All services use the one project database configured by `GAIA_DATABASE_PATH` (default `.data/gaia.sqlite3`). The payment service creates and owns its `payment_orders` and `payment_events` tables; other services should add their own tables in this same file and access another service's data through its API rather than writing its tables directly. An order ID is reserved once and cannot be reused for different contents. The payment service persists its selected provider, checkout reference, status, and deduplicated events. Flitt callbacks and Stripe webhooks must carry the exact authorization ID; signatures, provider, reference, amount, and currency are checked against the stored order. Stripe retries use an order-based idempotency key. If checkout creation times out before a Stripe session ID is returned, retrying the same order uses that idempotency key; status lookup waits for the returned reference or a signed webhook.
 
+Flitt hosted checkouts use delayed processing. A bank-declined attempt may report `order_status=processing` alongside a non-empty `response_code`; the adapter treats that combination as declined. A processing response without a refusal code remains pending while Flitt continues processing.
+
 The APIs are:
 
 - `POST /v1/checkouts` — create or safely resume hosted checkout.
@@ -49,3 +51,10 @@ uv run ruff check services/payments
 ```
 
 Use a Flitt test card and Stripe test card only. The team must verify actual sandbox receipts, callbacks, declines, and refunds before claiming provider end-to-end completion. Never use a real card or production key in the hackathon demo.
+
+## Sandbox verification record
+
+- Flitt test mode: a 1.00 GEL order was paid with the documented test card, reconciled to `paid`, and fully refunded to `refunded`.
+- Flitt decline: the hosted checkout displayed `Declined`. With delayed checkout enabled, Flitt's status API returned `processing` plus refusal code `1097`; GAIA now treats a processing response with a non-empty refusal code as declined. The callback parser follows the same rule.
+- Callback route: a locally signed callback and duplicate delivery were accepted once and deduplicated. A live provider-to-service callback still needs an HTTPS callback URL; this run confirmed the order with Flitt's signed status API instead.
+- Checkout return: the test browser returned to `localhost:5173/checkout/success`, where no wallet frontend was running. Configure the real wallet success and cancel URLs when that frontend is available.
