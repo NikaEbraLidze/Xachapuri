@@ -50,3 +50,12 @@ class ProviderPaymentStatus(BaseModel):
     status: Literal["pending", "paid", "declined", "expired", "refunded"]
     amount_minor: int
     currency: str
+
+
+class PaymentEvent(BaseModel):
+    order_id: str
+    provider: Literal["flitt", "stripe"]
+    provider_reference: str
+    status: Literal["pending", "paid", "declined", "expired", "refunded"]
+    amount_minor: int
+    currency: str
