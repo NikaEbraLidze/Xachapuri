@@ -44,7 +44,7 @@ class CountingPaymentStub:
 
     def __init__(self) -> None:
         self.checkouts: list[tuple[object, str]] = []
-        self.status: dict[str, str] = {}
+        self.status: dict[str, str | dict[str, str]] = {}
         self.fail_with: Exception | None = None
         self.lock = threading.Lock()
 
@@ -65,6 +65,8 @@ class CountingPaymentStub:
     def get_order(self, order_id):
         if order_id not in self.status:
             return None
+        if isinstance(self.status[order_id], dict):
+            return self.status[order_id]
         return {"status": self.status[order_id], "provider_reference": f"ref-{order_id}"}
 
 
@@ -301,6 +303,25 @@ class ReservationTests(VeriGuardTestCase):
         self.assertEqual(self.guard.reconcile("order-demo-001").status, "payment_pending")
         self.payments.status["order-demo-001"] = "paid"
         self.assertEqual(self.guard.reconcile("order-demo-001").status, "paid")
+
+    def test_reconcile_recovers_checkout_link_after_lost_response(self) -> None:
+        self.guard.decide(intent())
+        self.payments.fail_with = PaymentUncertain("response lost after checkout creation")
+        with self.assertRaises(PaymentFailed):
+            self.guard.checkout("order-demo-001")
+
+        self.payments.fail_with = None
+        self.payments.status["order-demo-001"] = {
+            "status": "pending",
+            "provider_reference": "provider-order-001",
+            "checkout_url": "https://sandbox.example/order-demo-001",
+        }
+        recovered = self.guard.reconcile("order-demo-001")
+
+        self.assertEqual(recovered.status, "submitted")
+        self.assertEqual(recovered.provider_reference, "provider-order-001")
+        self.assertEqual(recovered.checkout_url, "https://sandbox.example/order-demo-001")
+        self.assertIn("checkout_recovered", self.event_types("order-demo-001"))
 
     def test_rejected_checkout_releases_reservation(self) -> None:
         self.guard.decide(intent())

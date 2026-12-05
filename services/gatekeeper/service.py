@@ -363,6 +363,33 @@ class VeriGuard:
         now = self.clock()
         with self.store.transaction() as tx:
             order = self._require_order(tx, order_id)
+            if (
+                remote is not None
+                and remote.get("status") in {"awaiting_customer", "pending"}
+                and remote.get("checkout_url")
+            ):
+                checkout_fields: dict[str, Any] = {
+                    "checkout_url": remote["checkout_url"],
+                }
+                provider_reference = remote.get("provider_reference")
+                if provider_reference:
+                    checkout_fields["provider_reference"] = provider_reference
+                if order["status"] == "payment_pending":
+                    checkout_fields["status"] = "submitted"
+                if (
+                    order["status"] == "payment_pending"
+                    or order["checkout_url"] != remote["checkout_url"]
+                    or (provider_reference and order["provider_reference"] != provider_reference)
+                ):
+                    tx.update_order(order_id, now, **checkout_fields)
+                    tx.audit(
+                        now,
+                        "checkout_recovered",
+                        order_id=order_id,
+                        mandate_id=order["mandate_id"],
+                        provider_reference=provider_reference,
+                    )
+                    order = tx.get_order(order_id)
             outcome = PROVIDER_OUTCOMES.get(remote["status"]) if remote else None
             if outcome is not None and _can_move(order["status"], outcome[0]):
                 status, reservation = outcome
