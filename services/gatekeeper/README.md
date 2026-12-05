@@ -57,10 +57,13 @@ uvx ruff check services/gatekeeper
 
 The suite uses a counting payment stub. It checks single-use authority, the changed-quote and review flows (rejection makes zero payment calls), blocked reasons, revocation, mandate-version rollover, authorization expiry, 8 concurrent orders competing for the last daily slot (exactly one wins), the daily spend cap, declined, uncertain, paid and refunded reconciliation, and the append-only audit log. In the stub, every token is verified with the shared payment-service verifier.
 
+## Local sandbox verification
+
+A 1.00 GEL Flitt test-mode checkout was created through VeriGuard and the payment service. The 3-D Secure test flow completed, Flitt reported `paid`, and VeriGuard reconciliation marked the order paid and captured its reservation. The browser then reached the configured wallet success URL, which showed not found because the wallet frontend was not running. This verified the gatekeeper-to-provider path, not the full agent/wallet flow or a live provider callback.
+
 ## Not implemented
 
 - **Vendor-text classifier** (TF-IDF + linear SVM input screen): not started.
 - **Mandate signatures:** mandates are stored as bank-managed records. Customer and CFO signatures (AP2-style) are not verified yet.
 - **Service authentication:** endpoints are unauthenticated. This is fine for the local demo only. In production, mandate, review and revoke calls would come from the authenticated bank wallet.
 - **Solana route:** `solana_devnet` intents are evaluated, but checkout refuses them. Ibrahim's Devnet program enforces that mandate on-chain.
-- **End-to-end checkout** against the live payment service and Flitt sandbox has not been verified yet. Only the stub is tested.
