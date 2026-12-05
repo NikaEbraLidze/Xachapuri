@@ -1,0 +1,126 @@
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
+from .clients import HttpVeriGuardClient, McpHttpMerchantClient
+from .models import AgentRunResult, RecheckRequest, ShopRequest
+from .planner import ShoppingAgent
+from .screening import HttpVeriGuardInputScreen, InputScreen, LocalHeuristicInputScreen
+from .settings import AgentSettings
+from .settings import settings as default_settings
+
+
+def build_default_agent(cfg: AgentSettings | None = None) -> ShoppingAgent:
+    active_cfg = cfg or default_settings
+    merchant = McpHttpMerchantClient(
+        mcp_url=active_cfg.merchant_mcp_url,
+        timeout_seconds=active_cfg.agent_http_timeout_seconds,
+    )
+    veriguard = HttpVeriGuardClient(
+        base_url=active_cfg.veriguard_base_url,
+        timeout_seconds=active_cfg.agent_http_timeout_seconds,
+    )
+    screener: InputScreen
+    if active_cfg.veriguard_screen_url:
+        screener = HttpVeriGuardInputScreen(
+            screen_url=active_cfg.veriguard_screen_url,
+            timeout_seconds=active_cfg.agent_http_timeout_seconds,
+        )
+    else:
+        screener = LocalHeuristicInputScreen()
+    return ShoppingAgent(
+        merchant=merchant,
+        veriguard=veriguard,
+        screener=screener,
+        settings=active_cfg,
+    )
+
+
+def create_app(
+    agent: ShoppingAgent | None = None,
+    settings: AgentSettings | None = None,
+) -> FastAPI:
+    cfg = settings or default_settings
+    active_agent = agent or build_default_agent(cfg)
+
+    application = FastAPI(
+        title="GAIA Georgian Shopping Agent",
+        description=(
+            "Georgian tool-calling shopping agent connected to the MCP Merchant (:8004/mcp), "
+            "InputScreen prompt-injection guard, and VeriGuard policy gatekeeper (:8000)."
+        ),
+        version="0.1.0",
+    )
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        ],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    application.state.agent = active_agent
+    application.state.settings = cfg
+
+    @application.get("/health")
+    def health() -> dict[str, Any]:
+        active_mode = (
+            "gemini"
+            if (
+                cfg.agent_mode == "gemini"
+                or (cfg.agent_mode == "auto" and bool(cfg.gemini_api_key))
+            )
+            else "deterministic"
+        )
+        return {
+            "status": "ok",
+            "service": "agent",
+            "mode": active_mode,
+            "gemini_model": cfg.agent_gemini_model,
+            "merchant_mcp_url": cfg.merchant_mcp_url,
+            "veriguard_base_url": cfg.veriguard_base_url,
+            "veriguard_screen_configured": bool(cfg.veriguard_screen_url),
+        }
+
+    @application.post("/v1/agent/shop", response_model=AgentRunResult)
+    async def shop(request: ShopRequest) -> AgentRunResult:
+        try:
+            return await active_agent.run_shopping_request(request)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @application.post("/v1/agent/recheck", response_model=AgentRunResult)
+    async def recheck(request: RecheckRequest) -> AgentRunResult:
+        try:
+            return await active_agent.recheck_order(request)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @application.get("/v1/agent/runs", response_model=list[AgentRunResult])
+    def list_runs() -> list[AgentRunResult]:
+        return active_agent.list_runs()
+
+    @application.get("/v1/agent/runs/{order_id}", response_model=AgentRunResult)
+    def get_run(order_id: str) -> AgentRunResult:
+        run = active_agent.get_run(order_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail=f"Order run not found: {order_id}")
+        return run
+
+    @application.get("/v1/agent/metrics")
+    def get_metrics() -> dict[str, Any]:
+        return active_agent.aggregate_metrics()
+
+    return application
+
+
+app = create_app()
