@@ -2,9 +2,9 @@
 
 GAIA is a two-day hackathon project for delegated shopping at Georgian tech shops. A customer tells an agent what to buy and how much to spend. The agent compares offers. An independent service called **VeriGuard** checks the proposed purchase before a payment adapter can act. The customer can review an exception, revoke permission, and follow an order through payment or refund.
 
-**Project status:** Integrated starter with example tech-shop orders, environment profile validation, deterministic VeriGuard evaluation, and a Flitt/Stripe payment service with short-lived order authorization, SQLite order state, signed callback handling, reconciliation, and full-refund routes. The bank-managed mandate service, trained injection classifier, wallet UI, shopping agent, and Solana program are still in progress. Provider end-to-end status must be confirmed against the team's sandbox accounts before the README claims completed purchases.
+**Project status:** Integrated starter with example tech-shop orders, environment profile validation, a VeriGuard gatekeeper with bank-managed mandates, atomic daily-budget reservations, human review, revocation, an append-only audit log, and single-use quote-bound payment authorization, and a Flitt/Stripe payment service with short-lived order authorization, SQLite order state, signed callback handling, reconciliation, and full-refund routes. The trained injection classifier, mandate signature verification, wallet UI, shopping agent, and Solana program are still in progress. Provider end-to-end status must be confirmed against the team's sandbox accounts before the README claims completed purchases.
 
-## Run the starter gatekeeper
+## Run the VeriGuard gatekeeper
 
 Requirements: Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
@@ -14,9 +14,9 @@ uv sync
 uv run uvicorn services.gatekeeper.main:app --reload
 ```
 
-Open `http://127.0.0.1:8000/docs` to inspect the API. `GET /health` checks that it is running. `GET /v1/profile` reports the selected demo profile. Send the clean fixture to `POST /v1/evaluations` to see an `allow` policy result. Send the changed-quote fixture to see `review` with `order_over_limit`.
+Open `http://127.0.0.1:8000/docs` to inspect the API. `GET /health` checks that it is running. `GET /v1/profile` reports the selected demo profile. Register `contracts/fixtures/mandate-demo.json` with `POST /v1/mandates`, then send the clean fixture's `intent` to `POST /v1/decisions` to get `allow` with a reserved budget and single-use authorization. Send the changed-quote fixture's `intent` to get `review` with `order_over_limit`. `POST /v1/orders/{order_id}/checkout` hands an authorized order to the payment service. It needs `GAIA_AUTHORIZATION_SECRET` and the payment service running. See [services/gatekeeper/README.md](services/gatekeeper/README.md) for the full flow, reason codes and tests.
 
-This endpoint evaluates example data only. Its `allow` outcome does not issue payment authority, reserve a budget, or submit a checkout.
+`POST /v1/evaluations` remains a stateless dry run. It issues no payment authority.
 
 ## Available HTTP endpoints
 

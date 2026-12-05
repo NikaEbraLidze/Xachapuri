@@ -1,0 +1,15 @@
+{
+  "mandate_id": "mandate-demo-001",
+  "version": 1,
+  "principal_type": "customer",
+  "principal_id": "customer-demo-001",
+  "agent_id": "gaia-shopper-demo",
+  "allowed_merchants": ["geotech-demo"],
+  "allowed_skus": ["ssd-1tb-demo"],
+  "allowed_routes": ["flitt", "stripe"],
+  "max_order_minor": 15000,
+  "currency": "GEL",
+  "daily_order_limit": 3,
+  "daily_spend_limit_minor": 45000,
+  "expires_at": "2027-12-31T23:59:59Z"
+}
