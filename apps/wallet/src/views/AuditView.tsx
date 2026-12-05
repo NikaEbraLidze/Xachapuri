@@ -1,0 +1,175 @@
+import { useWallet } from "../store";
+import { formatMinor } from "../money";
+import { DecisionPill, RoutePill, StatePill } from "../components/Badge";
+import { IconAudit } from "../components/Icons";
+import type { Order } from "../types";
+
+export function AuditView() {
+  const orders = useWallet((s) => s.orders);
+  const paymentCalls = orders.reduce((n, o) => n + (o.receipt ? 1 : 0), 0);
+  const blocked = orders.filter(
+    (o) => o.state === "rejected_by_customer" || o.state === "blocked"
+  );
+
+  return (
+    <section className="card p-5 sm:p-6 md:p-7">
+      <div className="flex items-start gap-3">
+        <div className="w-11 h-11 rounded-2xl bg-tbc-100 text-tbc-500 flex items-center justify-center shrink-0">
+          <IconAudit width={20} height={20} />
+        </div>
+        <div className="min-w-0">
+          <div className="label">bank audit view</div>
+          <h2 className="mt-1 text-lg sm:text-xl font-extrabold text-tbc-500">
+            Reviewer summary
+          </h2>
+        </div>
+      </div>
+
+      <div className="mt-5 grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5">
+        <Stat
+          label="Payment calls"
+          value={paymentCalls.toString()}
+          tone={paymentCalls === 0 ? "ok" : "accent"}
+        />
+        <Stat label="Blocked" value={blocked.length.toString()} />
+      </div>
+
+      {/* Mobile: card list */}
+      <ul className="mt-5 sm:hidden space-y-2.5">
+        {orders.map((o) => (
+          <OrderRowCard key={o.order_id} order={o} />
+        ))}
+      </ul>
+
+      {/* Desktop: table */}
+      <div className="hidden sm:block mt-6 overflow-x-auto scroll-pane rounded-xl border border-tbc-100">
+        <table className="min-w-full text-sm">
+          <thead className="bg-tbc-50 text-tbc-400">
+            <tr>
+              <Th>Order</Th>
+              <Th>Merchant</Th>
+              <Th>Total</Th>
+              <Th>Route</Th>
+              <Th>Decision</Th>
+              <Th>State</Th>
+              <Th>Receipt</Th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-tbc-100 bg-white">
+            {orders.map((o) => (
+              <tr key={o.order_id} className="hover:bg-tbc-50/70">
+                <Td mono>{o.order_id}</Td>
+                <Td>{o.intent.merchant_id}</Td>
+                <Td className="tabular font-extrabold whitespace-nowrap">
+                  {formatMinor(o.intent.total_minor)}
+                </Td>
+                <Td>
+                  <RoutePill route={o.intent.route} />
+                </Td>
+                <Td>
+                  <DecisionPill outcome={o.decision?.outcome} />
+                </Td>
+                <Td>
+                  <StatePill state={o.state} />
+                </Td>
+                <Td mono>{o.receipt?.provider_reference ?? "—"}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <p className="mt-4 text-sm text-tbc-400 leading-relaxed font-medium">
+        A reviewer identifies the item, merchant, total, reason for review, and
+        the effect of each action. Rejected and blocked orders show zero
+        payment references.
+      </p>
+    </section>
+  );
+}
+
+function OrderRowCard({ order }: { order: Order }) {
+  return (
+    <li className="rounded-xl border border-tbc-100 bg-tbc-50/60 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="mono truncate">{order.order_id}</span>
+        <StatePill state={order.state} />
+      </div>
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        <span className="text-sm text-tbc-500 font-bold truncate">
+          {order.intent.merchant_id}
+        </span>
+        <span className="text-base text-tbc-500 tabular font-extrabold whitespace-nowrap">
+          {formatMinor(order.intent.total_minor)}
+        </span>
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
+        <RoutePill route={order.intent.route} />
+        <DecisionPill outcome={order.decision?.outcome} />
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <span className="label">receipt</span>
+        <span className="mono !text-tbc-500 truncate">
+          {order.receipt?.provider_reference ?? "—"}
+        </span>
+      </div>
+    </li>
+  );
+}
+
+function Th({ children }: { children: React.ReactNode }) {
+  return (
+    <th className="label text-left px-4 py-3 !text-tbc-400">{children}</th>
+  );
+}
+
+function Td({
+  children,
+  mono,
+  className,
+}: {
+  children: React.ReactNode;
+  mono?: boolean;
+  className?: string;
+}) {
+  return (
+    <td
+      className={`px-4 py-3 align-middle text-tbc-500 font-semibold ${
+        mono ? "font-mono tabular text-sm" : ""
+      } ${className ?? ""}`}
+    >
+      {children}
+    </td>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone?: "ok" | "accent";
+}) {
+  const toneClass =
+    tone === "ok"
+      ? "text-emerald-700"
+      : tone === "accent"
+      ? "text-tbc-500"
+      : "text-tbc-500";
+  const bgClass =
+    tone === "ok" ? "bg-emerald-50 border-emerald-200" : "bg-tbc-50 border-tbc-100";
+  return (
+    <div
+      className={`rounded-xl border px-4 py-3 sm:min-w-[128px] min-w-0 ${bgClass}`}
+    >
+      <div className="text-[10px] font-bold uppercase tracking-wider text-tbc-400 leading-tight">
+        {label}
+      </div>
+      <div className={`mt-1 text-2xl font-extrabold tabular ${toneClass}`}>
+        {value}
+      </div>
+    </div>
+  );
+}

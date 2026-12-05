@@ -1,0 +1,98 @@
+// Mirrors contracts/purchase-intent.schema.json plus wallet-side state the
+// UI needs for replay. The source of truth for cross-service shapes stays in
+// contracts/ — keep this file aligned with it.
+
+export type PaymentRoute = "flitt" | "stripe" | "solana_devnet";
+export type Currency = "GEL";
+
+export interface PurchaseItem {
+  sku: string;
+  name: string;
+  quantity: number;
+  unit_price_minor: number;
+}
+
+export interface PurchaseIntent {
+  order_id: string;
+  mandate_id: string;
+  mandate_version: number;
+  quote_id: string;
+  merchant_id: string;
+  route: PaymentRoute;
+  currency: Currency;
+  items: PurchaseItem[];
+  delivery_minor: number;
+  total_minor: number;
+  quote_expires_at: string;
+}
+
+export interface Mandate {
+  mandate_id: string;
+  version: number;
+  allowed_merchants: string[];
+  allowed_skus: string[];
+  max_order_minor: number;
+  currency: Currency;
+  expires_at: string;
+  revoked_at?: string | null;
+}
+
+export type DecisionOutcome = "allow" | "review" | "block";
+
+export interface Decision {
+  outcome: DecisionOutcome;
+  reason_codes: string[];
+  decided_at: string;
+}
+
+export interface Receipt {
+  order_id: string;
+  route: PaymentRoute;
+  provider_reference: string;
+  amount_minor: number;
+  currency: Currency;
+  status: "paid" | "declined" | "refunded";
+  recorded_at: string;
+}
+
+// ---- Wallet-only replay state ----
+
+export type OrderState =
+  | "requested"
+  | "quoted"
+  | "awaiting_review"
+  | "authorized"
+  | "paid"
+  | "declined"
+  | "refund_initiated"
+  | "refunded"
+  | "rejected_by_customer"
+  | "blocked";
+
+export interface ShoppingRequest {
+  request_id: string;
+  text_ka: string;
+  text_en: string;
+  cap_minor: number;
+  currency: Currency;
+  created_at: string;
+}
+
+export interface Order {
+  order_id: string;
+  request_id: string;
+  mandate: Mandate;
+  intent: PurchaseIntent;
+  previous_intent?: PurchaseIntent;
+  decision?: Decision;
+  receipt?: Receipt;
+  state: OrderState;
+  audit: AuditEntry[];
+}
+
+export interface AuditEntry {
+  at: string;
+  actor: "customer" | "agent" | "veriguard" | "payment" | "system";
+  event: string;
+  detail?: string;
+}
