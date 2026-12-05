@@ -2,9 +2,9 @@
 
 GAIA is a two-day hackathon project for delegated shopping at Georgian tech shops. A customer tells an agent what to buy and how much to spend. The agent compares offers. An independent service called **VeriGuard** checks the proposed purchase before a payment adapter can act. The customer can review an exception, revoke permission, and follow an order through payment or refund.
 
-**Project status:** Integrated starter with example tech-shop orders, environment profile validation, deterministic VeriGuard evaluation, and a Flitt/Stripe payment service with short-lived order authorization, SQLite order state, signed callback handling, reconciliation, and full-refund routes. The bank-managed mandate service, trained injection classifier, wallet UI, shopping agent, and Solana program are still in progress. Provider end-to-end status must be confirmed against the team's sandbox accounts before the README claims completed purchases.
+**Project status:** Integrated starter with example tech-shop orders, environment profile validation, a VeriGuard gatekeeper with bank-managed mandates, atomic daily-budget reservations, human review, revocation, an append-only audit log, and single-use quote-bound payment authorization, and a Flitt/Stripe payment service with short-lived order authorization, SQLite order state, signed callback handling, reconciliation, and full-refund routes. The trained injection classifier, mandate signature verification, wallet UI, shopping agent, and Solana program are still in progress. Provider end-to-end status must be confirmed against the team's sandbox accounts before the README claims completed purchases.
 
-## Run the starter gatekeeper
+## Run the VeriGuard gatekeeper
 
 Requirements: Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
@@ -14,9 +14,45 @@ uv sync
 uv run uvicorn services.gatekeeper.main:app --reload
 ```
 
-Open `http://127.0.0.1:8000/docs` to inspect the API. `GET /health` checks that it is running. `GET /v1/profile` reports the selected demo profile. Send the clean fixture to `POST /v1/evaluations` to see an `allow` policy result. Send the changed-quote fixture to see `review` with `order_over_limit`.
+Open `http://127.0.0.1:8000/docs` to inspect the API. `GET /health` checks that it is running. `GET /v1/profile` reports the selected demo profile. Register `contracts/fixtures/mandate-demo.json` with `POST /v1/mandates`, then send the clean fixture's `intent` to `POST /v1/decisions` to get `allow` with a reserved budget and single-use authorization. Send the changed-quote fixture's `intent` to get `review` with `order_over_limit`. `POST /v1/orders/{order_id}/checkout` hands an authorized order to the payment service. It needs `GAIA_AUTHORIZATION_SECRET` and the payment service running. See [services/gatekeeper/README.md](services/gatekeeper/README.md) for the full flow, reason codes and tests.
 
-This endpoint evaluates example data only. Its `allow` outcome does not issue payment authority, reserve a budget, or submit a checkout.
+`POST /v1/evaluations` remains a stateless dry run. It issues no payment authority.
+
+## Available HTTP endpoints
+
+The tables below list the HTTP routes currently implemented in the services. Run each service separately using its component README; local base URLs are shown here. Each FastAPI service also provides interactive docs at `/docs`, the OpenAPI schema at `/openapi.json`, and ReDoc at `/redoc`.
+
+### VeriGuard gatekeeper · `http://127.0.0.1:8000`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Liveness check. |
+| `GET` | `/v1/profile` | Show the configured mandate and payment profile. |
+| `POST` | `/v1/evaluations` | Evaluate a sample purchase against the starter policy. This does not issue payment authorization or submit payment. |
+
+### Payments · `http://127.0.0.1:8010`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Liveness check. |
+| `GET` | `/v1/profile` | Show the configured provider profile. |
+| `POST` | `/v1/checkouts` | Validate the VeriGuard authorization and create or resume a hosted Flitt or Stripe checkout. |
+| `GET` | `/v1/orders/{order_id}` | Read and reconcile a stored order with its original provider. |
+| `POST` | `/v1/webhooks/flitt` | Receive and verify Flitt server callbacks; this is a provider-to-service route. |
+| `POST` | `/v1/webhooks/stripe` | Receive and verify Stripe webhooks; this is a provider-to-service route. |
+| `POST` | `/v1/orders/{order_id}/refund` | Request a full refund with the internal refund token and a stable refund ID. Do not call this directly from a customer browser. |
+
+### Solana Devnet adapter · `http://127.0.0.1:8005`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Adapter liveness check and configured RPC URL. |
+| `GET` | `/v1/solana/mandates/{mandate_pda}` | Read the on-chain mandate status. |
+| `GET` | `/v1/solana/receipts/{signature}/verify?merchant={pubkey}&mint={mint}&amount_minor={amount}` | Verify a finalized token credit to the expected merchant. |
+| `POST` | `/v1/solana/payments/execute` | Execute a mandate-checked Devnet payment and verify the resulting merchant credit. |
+| `POST` | `/v1/solana/mandates/{mandate_id}/revoke` | Revoke a mandate on Devnet. |
+
+`services/agent/` and `services/merchant/` do not currently expose HTTP APIs. The wallet is a browser UI and currently uses fixture data; its `/checkout/success` and `/checkout/cancel` browser return paths are not API endpoints. See the [Mariam wallet brief](apps/wallet/README.md), [payment API details](services/payments/README.md), and [Solana adapter guide](solana/README.md) for request schemas and run instructions.
 
 ## Who uses it
 

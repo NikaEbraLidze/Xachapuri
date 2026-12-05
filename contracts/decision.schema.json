@@ -1,0 +1,255 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gaia.example/contracts/decision.schema.json",
+  "$defs": {
+    "AuthorizationSummary": {
+      "additionalProperties": false,
+      "description": "VeriGuard's record of single-use payment authority.\n\nThe signed payment token is never returned to callers. VeriGuard mints it at checkout\nand sends it straight to the payment service.",
+      "properties": {
+        "authorization_id": {
+          "title": "Authorization Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "issued",
+            "consumed",
+            "revoked",
+            "expired"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "amount_minor": {
+          "title": "Amount Minor",
+          "type": "integer"
+        },
+        "currency": {
+          "const": "GEL",
+          "default": "GEL",
+          "title": "Currency",
+          "type": "string"
+        },
+        "route": {
+          "enum": [
+            "flitt",
+            "stripe",
+            "solana_devnet"
+          ],
+          "title": "Route",
+          "type": "string"
+        },
+        "quote_digest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Quote Digest",
+          "type": "string"
+        },
+        "issued_at": {
+          "format": "date-time",
+          "title": "Issued At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "authorization_id",
+        "status",
+        "amount_minor",
+        "route",
+        "quote_digest",
+        "issued_at",
+        "expires_at"
+      ],
+      "title": "AuthorizationSummary",
+      "type": "object"
+    },
+    "ReservationSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "amount_minor": {
+          "title": "Amount Minor",
+          "type": "integer"
+        },
+        "day": {
+          "title": "Day",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "held",
+            "captured",
+            "released"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount_minor",
+        "day",
+        "status"
+      ],
+      "title": "ReservationSummary",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "decision_id": {
+      "title": "Decision Id",
+      "type": "string"
+    },
+    "order_id": {
+      "title": "Order Id",
+      "type": "string"
+    },
+    "mandate_id": {
+      "title": "Mandate Id",
+      "type": "string"
+    },
+    "mandate_version": {
+      "title": "Mandate Version",
+      "type": "integer"
+    },
+    "quote_id": {
+      "title": "Quote Id",
+      "type": "string"
+    },
+    "quote_digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Quote Digest",
+      "type": "string"
+    },
+    "merchant_id": {
+      "title": "Merchant Id",
+      "type": "string"
+    },
+    "route": {
+      "enum": [
+        "flitt",
+        "stripe",
+        "solana_devnet"
+      ],
+      "title": "Route",
+      "type": "string"
+    },
+    "currency": {
+      "const": "GEL",
+      "default": "GEL",
+      "title": "Currency",
+      "type": "string"
+    },
+    "total_minor": {
+      "title": "Total Minor",
+      "type": "integer"
+    },
+    "outcome": {
+      "enum": [
+        "allow",
+        "review",
+        "block"
+      ],
+      "title": "Outcome",
+      "type": "string"
+    },
+    "reasons": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "blocked",
+        "review",
+        "rejected",
+        "authorized",
+        "authorization_expired",
+        "revoked",
+        "superseded",
+        "submitted",
+        "payment_pending",
+        "payment_rejected",
+        "paid",
+        "declined",
+        "expired",
+        "refunded"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "decided_at": {
+      "format": "date-time",
+      "title": "Decided At",
+      "type": "string"
+    },
+    "authorization": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AuthorizationSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "reservation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReservationSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "provider_reference": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Reference"
+    },
+    "checkout_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Checkout Url"
+    }
+  },
+  "required": [
+    "decision_id",
+    "order_id",
+    "mandate_id",
+    "mandate_version",
+    "quote_id",
+    "quote_digest",
+    "merchant_id",
+    "route",
+    "total_minor",
+    "outcome",
+    "reasons",
+    "status",
+    "decided_at"
+  ],
+  "title": "GAIA VeriGuard decision",
+  "type": "object"
+}
