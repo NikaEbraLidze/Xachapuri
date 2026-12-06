@@ -143,7 +143,7 @@ function retireOpenOrders(mandate: Mandate, next: "revoked" | "superseded"): Ord
   );
 }
 
-export async function submitRequest(text: string, revised: boolean) {
+export async function submitRequest(text: string, revised: boolean): Promise<{ orderId: string; decisionError?: string }> {
   const mandate = state.mandate;
   if (mandate.revoked_at || Date.parse(mandate.expires_at) <= Date.now() ||
       (bankDemo && !state.grantSaved)) throw new Error("An active saved mandate is required.");
@@ -180,7 +180,24 @@ export async function submitRequest(text: string, revised: boolean) {
     ],
   };
   set({ ...state, requests: [...state.requests, request], orders: [...state.orders, order], selectedOrderId: order.order_id });
-  return evaluateNewOrder(order);
+  try {
+    await evaluateNewOrder(order);
+    return { orderId: order.order_id };
+  } catch (error) {
+    // The decision call may have succeeded remotely even if its response was lost.
+    // Keep this order ID so the UI can retry idempotently instead of creating another.
+    return {
+      orderId: order.order_id,
+      decisionError: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+export async function retryPendingOrder(orderId: string) {
+  const order = state.orders.find(candidate => candidate.order_id === orderId);
+  if (!order) throw new Error("The saved order is no longer available.");
+  if (bankDemo && order.bank) await refreshBankOrder(orderId, false);
+  else await evaluateNewOrder(order);
 }
 
 export async function evaluateNewOrder(order: Order) {

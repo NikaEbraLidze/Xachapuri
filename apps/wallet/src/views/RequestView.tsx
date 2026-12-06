@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { submitRequest, useWallet } from "../store";
+import { retryPendingOrder, submitRequest, useWallet } from "../store";
 import { formatMinor } from "../money";
 import { IconRequest } from "../components/Icons";
 import { useLanguage } from "../i18n";
@@ -13,6 +13,7 @@ export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [pendingOrderId, setPendingOrderId] = useState<string>();
   const active = (!bankDemo || saved) && !mandate.revoked_at && Date.parse(mandate.expires_at) > Date.now();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -22,7 +23,27 @@ export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
     setBusy(true);
     setError(undefined);
     try {
-      await submitRequest(text.trim(), form.get("quote") === "revised");
+      const result = await submitRequest(text.trim(), form.get("quote") === "revised");
+      if (result.decisionError) {
+        setPendingOrderId(result.orderId);
+        setError(result.decisionError);
+        return;
+      }
+      onSubmitted();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function retryDecision() {
+    if (!pendingOrderId || busy) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await retryPendingOrder(pendingOrderId);
+      setPendingOrderId(undefined);
       onSubmitted();
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
@@ -41,24 +62,33 @@ export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
         <div>
           <label htmlFor="request-brief" className="label">{t("customerRequest")}</label>
           <textarea id="request-brief" rows={3} required maxLength={500}
+            disabled={Boolean(pendingOrderId) || busy}
             value={text} onChange={event => setText(event.target.value)}
             className="input-bg mt-1 block w-full px-3 py-2" />
-          <button type="button" className="mt-2 text-sm font-semibold underline"
+          <button type="button" disabled={Boolean(pendingOrderId) || busy} className="mt-2 text-sm font-semibold underline"
             onClick={() => setText(language === "ka" ? requests[0].text_ka : requests[0].text_en)}>
             {t("useSampleRequest")}
           </button>
         </div>
         <div>
           <label htmlFor="request-quote" className="label">{t("demoQuote")}</label>
-          <select id="request-quote" name="quote" className="input-bg mt-1 block w-full px-3 py-2">
+          <select id="request-quote" name="quote" disabled={Boolean(pendingOrderId) || busy} className="input-bg mt-1 block w-full px-3 py-2">
             <option value="original">{t("demoOriginal", { amount: formatMinor(13500) })}</option>
             <option value="revised">{t("demoRevised", { amount: formatMinor(16000) })}</option>
           </select>
         </div>
         <p className="text-sm font-semibold">{t("mandateCap")} · {formatMinor(mandate.max_order_minor)}</p>
         {!active && <p className="text-sm text-tbc-400">{t("activeMandateRequired")}</p>}
-        {error && <p role="alert" className="break-words text-sm text-red-700">{t("requestFailed")} {error}</p>}
-        <button type="submit" disabled={!active || busy || !text.trim()} className="btn-primary">
+        {error && <p role="alert" className="break-words text-sm text-red-700">{pendingOrderId ? t("requestDecisionPending") : t("requestFailed")} {error}</p>}
+        {pendingOrderId && (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="mono text-xs">{pendingOrderId}</span>
+            <button type="button" disabled={busy} className="btn-primary" onClick={() => void retryDecision()}>
+              {t(busy ? "working" : "retryDecision")}
+            </button>
+          </div>
+        )}
+        <button type="submit" disabled={!active || busy || !text.trim() || Boolean(pendingOrderId)} className="btn-primary">
           {t(busy ? "working" : "submitRequest")}
         </button>
       </form>

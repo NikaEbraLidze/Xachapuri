@@ -7,6 +7,8 @@ export const messages = {
   demoRevised: ["Revised delivery · {amount}", "შეცვლილი მიწოდება · {amount}"],
   activeMandateRequired: ["Save an active mandate in the Mandate tab to submit a request.", "მოთხოვნის გასაგზავნად მანდატის ჩანართში შეინახეთ აქტიური მანდატი."],
   requestFailed: ["Could not finish submitting the request.", "მოთხოვნის გაგზავნა ვერ დასრულდა."],
+  requestDecisionPending: ["The request is saved, but VeriGuard’s response could not be confirmed. Retry the decision for this same order.", "მოთხოვნა შენახულია, თუმცა VeriGuard-ის პასუხი ვერ დადასტურდა. გადაწყვეტილება იმავე შეკვეთაზე ხელახლა მოითხოვეთ."],
+  retryDecision: ["Retry same order", "იმავე შეკვეთის ხელახლა ცდა"],
   working: ["Working…", "მუშავდება…"],
   submitRequest: ["Submit request", "მოთხოვნის გაგზავნა"],
   bankMode: ["Bank-managed sandbox · sample catalog", "ბანკის სატესტო გარემო · საცდელი კატალოგი"],
