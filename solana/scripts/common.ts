@@ -85,10 +85,12 @@ export function loadProgram(
   payer: Keypair,
   programIdStr: string
 ): anchor.Program {
-  const idlPath = path.join(SOLANA_ROOT, "target", "idl", "gaia_mandate.json");
+  const builtIdlPath = path.join(SOLANA_ROOT, "target", "idl", "gaia_mandate.json");
+  const checkedInIdlPath = path.join(SOLANA_ROOT, "idl", "gaia_mandate.json");
+  const idlPath = fs.existsSync(builtIdlPath) ? builtIdlPath : checkedInIdlPath;
   if (!fs.existsSync(idlPath)) {
     throw new Error(
-      `Anchor IDL not found at ${idlPath}. Run 'anchor build' in solana/ first.`
+      `Anchor IDL not found at ${builtIdlPath} or ${checkedInIdlPath}.`
     );
   }
   const idl = JSON.parse(fs.readFileSync(idlPath, "utf8"));

@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { retryPendingOrder, submitRequest, useWallet } from "../store";
+import { retryPendingOrder, saveMandate, submitRequest, useWallet } from "../store";
 import { formatMinor } from "../money";
 import { IconRequest } from "../components/Icons";
 import { useLanguage } from "../i18n";
-import { bankDemo } from "../bank";
+import { bankDemo, demoGrant } from "../bank";
 import { requests } from "../fixtures";
 
 export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
@@ -52,6 +52,26 @@ export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
     }
   }
 
+  async function activateDefaultMandate() {
+    if (busy) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await saveMandate({
+        max_order_minor: mandate.max_order_minor,
+        allowed_merchants: mandate.allowed_merchants,
+        allowed_skus: mandate.allowed_skus,
+        expires_at: mandate.expires_at,
+        daily_order_limit: mandate.daily_order_limit ?? demoGrant.daily_order_limit,
+        daily_spend_limit_minor: mandate.daily_spend_limit_minor ?? demoGrant.daily_spend_limit_minor,
+      });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="card p-5 sm:p-7">
       <h2 className="flex items-center gap-2 text-xl font-extrabold">
@@ -78,7 +98,16 @@ export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
           </select>
         </div>}
         <p className="text-sm font-semibold">{t("mandateCap")} · {formatMinor(mandate.max_order_minor)}</p>
-        {!active && <p className="text-sm text-tbc-400">{t("activeMandateRequired")}</p>}
+        {!active && (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-tbc-400">{t("activeMandateRequired")}</p>
+            {bankDemo && !saved && !mandate.revoked_at && (
+              <button type="button" disabled={busy} className="btn-ghost" onClick={() => void activateDefaultMandate()}>
+                {t(busy ? "working" : "saveMandate")}
+              </button>
+            )}
+          </div>
+        )}
         {error && <p role="alert" className="break-words text-sm text-red-700">{pendingOrderId ? t("requestDecisionPending") : t("requestFailed")} {error}</p>}
         {pendingOrderId && (
           <div className="flex flex-wrap items-center gap-3">

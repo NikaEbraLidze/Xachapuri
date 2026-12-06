@@ -51,3 +51,15 @@ uv run python -m unittest discover -s solana/adapter/tests -v
    cd ..
    uv run uvicorn solana.adapter.main:app --host 0.0.0.0 --port 8005
    ```
+
+## Verified Devnet Evidence
+
+- **Program ID:** `EAUBdKgrigFkMsim4gWCFh1JWCjQtEqh28bQ5adbKfCZ` ([Explorer](https://explorer.solana.com/address/EAUBdKgrigFkMsim4gWCFh1JWCjQtEqh28bQ5adbKfCZ?cluster=devnet))
+- **Program Deploy Signature:** `5qNv4hUP5eTug11hVtKYFD5ebPctfdBSUGaHq54rXCJKE9QgivLBM6YKTRNKbCQiPP1wytJtvQb8P9f48srteUap`
+- **Test SPL Mint (`decimals = 2`):** `6KZETWYn18VC3cN61SRNGp5NtEjcxrzESJZrDQXZeGd8` ([Explorer](https://explorer.solana.com/address/6KZETWYn18VC3cN61SRNGp5NtEjcxrzESJZrDQXZeGd8?cluster=devnet))
+- **Merchant Pubkey:** `53J3cKygSxMqxVapD1xMqwA9fAgDyqW1kF8yhd2MdDpz`
+- **Demo Mandate PDA (`mandate-demo-1796482248272`):** `3nNBSEH7zSd3zMuhMtzhtfqn6CzretxUF8Y8yimJfJww` ([Explorer](https://explorer.solana.com/address/3nNBSEH7zSd3zMuhMtzhtfqn6CzretxUF8Y8yimJfJww?cluster=devnet))
+- **Valid Purchase (`13500` minor units / `135.00`):** finalized tx `3xzmRWKso8XPU6U4P61JQ5FkcrDwFfXUadfNZXbquT7UT2TJwvSRu6NWvqg93ckvW3973JuNcqvLbmfobC5Kz2jX` ([Explorer](https://explorer.solana.com/tx/3xzmRWKso8XPU6U4P61JQ5FkcrDwFfXUadfNZXbquT7UT2TJwvSRu6NWvqg93ckvW3973JuNcqvLbmfobC5Kz2jX?cluster=devnet)) — merchant balance increased from `0` to `13500`
+- **Over-Limit Attempt (`16000` > `15000`):** rejected on-chain with `OrderOverLimit` (`6009`), merchant balance remained `13500`
+- **Mandate Revocation:** finalized tx `2EmgCisx9G2GcNPcUbAKrVuZk8puGgSoEBH5hndJuBcHzpNtK1kFmr3xQeJrKHB9ngKNyCNipNwdpd3yBRHWUWXf` ([Explorer](https://explorer.solana.com/tx/2EmgCisx9G2GcNPcUbAKrVuZk8puGgSoEBH5hndJuBcHzpNtK1kFmr3xQeJrKHB9ngKNyCNipNwdpd3yBRHWUWXf?cluster=devnet))
+- **Post-Revocation Attempt (`5000`):** rejected on-chain with `MandateRevoked` (`6003`), merchant balance remained `13500`

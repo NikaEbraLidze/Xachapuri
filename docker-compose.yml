@@ -15,6 +15,45 @@ services:
       timeout: 5s
       retries: 10
 
+  payments:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      GAIA_DATABASE_PATH: /app/.data/gaia.sqlite3
+    ports:
+      - "127.0.0.1:8010:8010"
+    volumes:
+      - gaia_sqlite_data:/app/.data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "uv",
+          "run",
+          "--no-sync",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command:
+      [
+        "uv",
+        "run",
+        "--no-sync",
+        "uvicorn",
+        "services.payments.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8010",
+      ]
+
   gatekeeper:
     build:
       context: .
@@ -23,10 +62,16 @@ services:
       - .env
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://gaia:gaia@postgres:5432/gaia}
+      GAIA_DATABASE_PATH: /app/.data/gaia.sqlite3
+      PAYMENT_SERVICE_URL: http://payments:8010
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - gaia_sqlite_data:/app/.data
     depends_on:
       postgres:
+        condition: service_healthy
+      payments:
         condition: service_healthy
     healthcheck:
       test:
@@ -55,122 +100,6 @@ services:
         "8000",
       ]
 
-  solana-adapter:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    env_file:
-      - .env
-    ports:
-      - "8005:8005"
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "uv",
-          "run",
-          "--no-sync",
-          "python",
-          "-c",
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8005/health', timeout=3)",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    command:
-      [
-        "uv",
-        "run",
-        "--no-sync",
-        "uvicorn",
-        "solana.adapter.main:app",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "8005",
-      ]
-
-  payments:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    env_file:
-      - .env
-    expose:
-      - "8010"
-    volumes:
-      - gaia_payment_data:/app/.data
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "uv",
-          "run",
-          "--no-sync",
-          "python",
-          "-c",
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=3)",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    command:
-      [
-        "uv",
-        "run",
-        "--no-sync",
-        "uvicorn",
-        "services.payments.main:app",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "8010",
-      ]
-
-  # Teammate service templates — uncomment as each service becomes runnable:
-  agent:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    env_file:
-      - .env
-    environment:
-      MERCHANT_MCP_URL: ${MERCHANT_MCP_URL:-http://merchant:8004/mcp}
-      VERIGUARD_BASE_URL: ${VERIGUARD_BASE_URL:-http://gatekeeper:8000}
-    ports:
-      - "127.0.0.1:8003:8003"
-    depends_on:
-      gatekeeper:
-        condition: service_healthy
-      merchant:
-        condition: service_healthy
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "uv",
-          "run",
-          "--no-sync",
-          "python",
-          "-c",
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=3)",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    command:
-      [
-        "uv",
-        "run",
-        "--no-sync",
-        "uvicorn",
-        "services.agent.main:app",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "8003",
-      ]
-  #
   merchant:
     build:
       context: .
@@ -205,12 +134,107 @@ services:
         "--port",
         "8004",
       ]
-  #
-  # wallet:
-  #   build: ./apps/wallet
-  #   env_file: .env
-  #   ports: ["5173:5173"]
+
+  agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      MERCHANT_MCP_URL: http://merchant:8004/mcp
+      VERIGUARD_BASE_URL: http://gatekeeper:8000
+      VERIGUARD_SCREEN_URL: http://gatekeeper:8000/v1/screenings
+      PAYMENT_SERVICE_URL: http://payments:8010
+    ports:
+      - "127.0.0.1:8003:8003"
+    depends_on:
+      gatekeeper:
+        condition: service_healthy
+      merchant:
+        condition: service_healthy
+      payments:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "uv",
+          "run",
+          "--no-sync",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command:
+      [
+        "uv",
+        "run",
+        "--no-sync",
+        "uvicorn",
+        "services.agent.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8003",
+      ]
+
+  solana-adapter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:8005:8005"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "uv",
+          "run",
+          "--no-sync",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8005/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command:
+      [
+        "uv",
+        "run",
+        "--no-sync",
+        "uvicorn",
+        "solana.adapter.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8005",
+      ]
+
+  wallet:
+    build:
+      context: .
+      dockerfile: apps/wallet/Dockerfile
+      args:
+        VITE_WALLET_BANK_DEMO: ${VITE_WALLET_BANK_DEMO:-1}
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      gatekeeper:
+        condition: service_healthy
+      payments:
+        condition: service_healthy
+      agent:
+        condition: service_healthy
+      solana-adapter:
+        condition: service_healthy
 
 volumes:
   gaia_pgdata:
-  gaia_payment_data:
+  gaia_sqlite_data:
