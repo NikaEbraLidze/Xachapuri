@@ -1,4 +1,4 @@
-from urllib.parse import urlparse
+from urllib.parse import unquote_plus, urlencode, urlparse, urlsplit, urlunsplit
 
 import httpx
 import stripe
@@ -28,7 +28,7 @@ class FlittProvider:
             "amount": order.total_minor,
             "currency": order.currency,
             "delayed": "Y",
-            "response_url": self.settings.checkout_success_url,
+            "response_url": _order_return_url(self.settings.checkout_success_url, order),
             "merchant_data": order.authorization_id,
         }
         if self.settings.payment_public_base_url:
@@ -169,8 +169,8 @@ class StripeProvider:
         session = await stripe.checkout.Session.create_async(
             mode="payment",
             line_items=line_items,
-            success_url=self.settings.checkout_success_url,
-            cancel_url=self.settings.checkout_cancel_url,
+            success_url=_order_return_url(self.settings.checkout_success_url, order),
+            cancel_url=_order_return_url(self.settings.checkout_cancel_url, order),
             client_reference_id=order.order_id,
             metadata={
                 "order_id": order.order_id,
@@ -266,6 +266,27 @@ class StripeProvider:
         if self.settings.stripe_secret_key is None:
             raise PaymentProviderError("Stripe test secret is not configured")
         return self.settings.stripe_secret_key.get_secret_value()
+
+
+def _order_return_url(url: str, order: AuthorizedOrder) -> str:
+    """Bind provider redirects to the order without changing other URL parameters.
+
+    Keep existing query strings byte-for-byte so provider placeholders such as
+    Stripe's ``{CHECKOUT_SESSION_ID}`` remain intact.
+    """
+    parts = urlsplit(url)
+    context = {
+        "order_id": order.order_id,
+        "provider": order.route,
+        "amount_minor": str(order.total_minor),
+    }
+    kept = [
+        segment
+        for segment in parts.query.split("&")
+        if segment and unquote_plus(segment.partition("=")[0]) not in context
+    ]
+    query = "&".join([*kept, urlencode(context)])
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, query, parts.fragment))
 
 
 def _flitt_response_body(response: httpx.Response) -> dict[str, object]:

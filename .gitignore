@@ -21,6 +21,7 @@ target/
 node_modules/
 
 # Generated local data
+.data/
 *.sqlite3
 *.db
 dist/

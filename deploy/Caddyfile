@@ -9,16 +9,17 @@
         reverse_proxy solana-adapter:8005
     }
 
+    # Wallet payment API (health, profile, order status).
+    handle_path /pay/* {
+        reverse_proxy payments:8010
+    }
+
+    # Provider callbacks use the payment service's native API paths.
+    handle /v1/webhooks/* {
+        reverse_proxy payments:8010
+    }
+
     # Uncomment as teammate services come online:
-    #
-    # handle /webhooks/flitt* {
-    #     reverse_proxy payments:8002
-    # }
-    #
-    # handle /webhooks/stripe* {
-    #     reverse_proxy payments:8002
-    # }
-    #
     # handle_path /api/agent/* {
     #     reverse_proxy agent:8003
     # }
