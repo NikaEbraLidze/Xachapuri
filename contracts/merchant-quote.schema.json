@@ -20,9 +20,12 @@
     "quote_expires_at"
   ],
   "properties": {
+    "delivery_date": {"type": ["string", "null"], "format": "date", "description": "Test supplier calendar delivery promise; included in quote digest."},
     "quote_id": {"type": "string", "minLength": 1},
     "quote_digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "merchant_id": {"type": "string", "minLength": 1},
+    "seller_tax_id": {"type": ["string", "null"], "minLength": 1, "maxLength": 32},
+    "seller_vat_registered": {"type": ["boolean", "null"]},
     "currency": {"const": "GEL"},
     "items": {
       "type": "array",

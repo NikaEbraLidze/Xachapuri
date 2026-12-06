@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { selectOrder, useWallet } from "../store";
 import { formatMinor } from "../money";
 import { RoutePill, StatePill } from "./Badge";
+import { bankDemo } from "../bank";
 import { IconChevronDown, IconList, IconSearch } from "./Icons";
 
 export function OrderPicker() {
@@ -247,7 +248,7 @@ export function OrderPicker() {
                       {o.intent.items[0]?.name}
                     </div>
                     <div className="mt-2 flex items-center justify-between gap-2">
-                      <RoutePill route={o.intent.route} />
+                      <RoutePill route={o.intent.route} offline={!bankDemo} />
                       <span className="text-sm text-tbc-500 tabular font-extrabold whitespace-nowrap">
                         {formatMinor(o.intent.total_minor)}
                       </span>

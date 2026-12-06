@@ -2,11 +2,27 @@ services:
   postgres:
     restart: unless-stopped
 
+  payments:
+    restart: unless-stopped
+    ports: !reset []
+
   gatekeeper:
     restart: unless-stopped
     ports: !reset []
 
+  merchant:
+    restart: unless-stopped
+    ports: !reset []
+
+  agent:
+    restart: unless-stopped
+    ports: !reset []
+
   solana-adapter:
+    restart: unless-stopped
+    ports: !reset []
+
+  wallet:
     restart: unless-stopped
     ports: !reset []
 
@@ -25,8 +41,16 @@ services:
     depends_on:
       gatekeeper:
         condition: service_healthy
+      payments:
+        condition: service_healthy
+      merchant:
+        condition: service_healthy
+      agent:
+        condition: service_healthy
       solana-adapter:
         condition: service_healthy
+      wallet:
+        condition: service_started
 
 volumes:
   caddy_data:

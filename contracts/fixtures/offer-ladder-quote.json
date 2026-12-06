@@ -1,0 +1,28 @@
+{
+  "delivery_date": "2026-12-07",
+  "quote_id": "quote-ladder-example-001",
+  "quote_digest": "4575c38c6669f6a148a561ace4de672ced80374b90ce6d8b7f90bfec83f9d597",
+  "merchant_id": "geotech-demo",
+  "seller_tax_id": "GE-DEMO-401234567",
+  "seller_vat_registered": true,
+  "currency": "GEL",
+  "items": [
+    {
+      "sku": "ssd-1tb-demo",
+      "name": "Samsung T7 Portable SSD 1 TB",
+      "quantity": 1,
+      "unit_price_minor": 13000
+    }
+  ],
+  "subtotal_minor": 13000,
+  "delivery_minor": 500,
+  "total_minor": 13500,
+  "delivery_city": "Tbilisi",
+  "supported_routes": [
+    "flitt",
+    "stripe"
+  ],
+  "status": "valid",
+  "created_at": "2026-12-06T10:00:00Z",
+  "quote_expires_at": "2026-12-06T10:05:00Z"
+}

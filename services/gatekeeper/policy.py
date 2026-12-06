@@ -21,6 +21,10 @@ def quote_digest(intent: PurchaseIntent) -> str:
 
 def policy_reasons(mandate: Mandate, intent: PurchaseIntent, now: datetime) -> list[str]:
     reasons: list[str] = []
+    if intent.deliver_by is not None and (
+        intent.delivery_date is None or intent.delivery_date > intent.deliver_by
+    ):
+        reasons.append("delivery_deadline_missed")
     if intent.mandate_id != mandate.mandate_id:
         reasons.append("mandate_id_mismatch")
     if intent.mandate_version != mandate.version:

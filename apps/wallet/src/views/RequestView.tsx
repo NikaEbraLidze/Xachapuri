@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { retryPendingOrder, submitRequest, useWallet } from "../store";
+import { retryPendingOrder, saveMandate, submitRequest, useWallet } from "../store";
 import { formatMinor } from "../money";
 import { IconRequest } from "../components/Icons";
 import { useLanguage } from "../i18n";
-import { bankDemo } from "../bank";
+import { bankDemo, demoGrant } from "../bank";
 import { requests } from "../fixtures";
 
 export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
@@ -52,12 +52,32 @@ export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
     }
   }
 
+  async function activateDefaultMandate() {
+    if (busy) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await saveMandate({
+        max_order_minor: mandate.max_order_minor,
+        allowed_merchants: mandate.allowed_merchants,
+        allowed_skus: mandate.allowed_skus,
+        expires_at: mandate.expires_at,
+        daily_order_limit: mandate.daily_order_limit ?? demoGrant.daily_order_limit,
+        daily_spend_limit_minor: mandate.daily_spend_limit_minor ?? demoGrant.daily_spend_limit_minor,
+      });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="card p-5 sm:p-7">
       <h2 className="flex items-center gap-2 text-xl font-extrabold">
         <IconRequest width={20} height={20} /> {t("newRequest")}
       </h2>
-      <p className="mt-2 text-sm text-tbc-400">{t("demoCatalogNotice")}</p>
+      <p className="mt-2 text-sm text-tbc-400">{t(bankDemo ? "bankTestModeNotice" : "replayModeNotice")}</p>
       <form onSubmit={submit} className="mt-5 space-y-4">
         <div>
           <label htmlFor="request-brief" className="label">{t("customerRequest")}</label>
@@ -70,15 +90,24 @@ export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
             {t("useSampleRequest")}
           </button>
         </div>
-        <div>
+        {!bankDemo && <div>
           <label htmlFor="request-quote" className="label">{t("demoQuote")}</label>
           <select id="request-quote" name="quote" disabled={Boolean(pendingOrderId) || busy} className="input-bg mt-1 block w-full px-3 py-2">
             <option value="original">{t("demoOriginal", { amount: formatMinor(13500) })}</option>
             <option value="revised">{t("demoRevised", { amount: formatMinor(16000) })}</option>
           </select>
-        </div>
+        </div>}
         <p className="text-sm font-semibold">{t("mandateCap")} · {formatMinor(mandate.max_order_minor)}</p>
-        {!active && <p className="text-sm text-tbc-400">{t("activeMandateRequired")}</p>}
+        {!active && (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-tbc-400">{t("activeMandateRequired")}</p>
+            {bankDemo && !saved && !mandate.revoked_at && (
+              <button type="button" disabled={busy} className="btn-ghost" onClick={() => void activateDefaultMandate()}>
+                {t(busy ? "working" : "saveMandate")}
+              </button>
+            )}
+          </div>
+        )}
         {error && <p role="alert" className="break-words text-sm text-red-700">{pendingOrderId ? t("requestDecisionPending") : t("requestFailed")} {error}</p>}
         {pendingOrderId && (
           <div className="flex flex-wrap items-center gap-3">

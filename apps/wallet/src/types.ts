@@ -13,6 +13,8 @@ export interface PurchaseItem {
 }
 
 export interface PurchaseIntent {
+  delivery_date?: string | null;
+  deliver_by?: string | null;
   order_id: string;
   mandate_id: string;
   mandate_version: number;
@@ -20,6 +22,8 @@ export interface PurchaseIntent {
   quote_id: string;
   quote_digest?: string;
   merchant_id: string;
+  seller_tax_id?: string | null;
+  seller_vat_registered?: boolean | null;
   route: PaymentRoute;
   currency: Currency;
   items: PurchaseItem[];
@@ -53,7 +57,7 @@ export interface Receipt {
   provider_reference: string;
   amount_minor: number;
   currency: Currency;
-  status: "paid" | "declined" | "refunded";
+  status: "paid" | "declined" | "refunded" | "test_recorded" | "test_refund_recorded";
   recorded_at: string;
 }
 
@@ -64,6 +68,7 @@ export type OrderState =
   | "quoted"
   | "awaiting_review"
   | "authorized"
+  | "offline_test_authorized"
   | "paid"
   | "declined"
   | "refund_initiated"
@@ -71,6 +76,8 @@ export type OrderState =
   | "rejected_by_customer"
   | "blocked"
   | "payment_pending"
+  | "offline_test_recorded"
+  | "offline_test_refund_recorded"
   | "revoked"
   | "expired"
   | "superseded";
@@ -85,6 +92,72 @@ export interface ShoppingRequest {
   text?: string;
 }
 
+export interface AgentScreeningVerdict {
+  allowed: boolean;
+  risk_score: number;
+  reasons: string[];
+  screener: string;
+  latency_ms: number;
+}
+
+export interface AgentOffer {
+  merchant_id: string;
+  merchant_name: string;
+  vat_registered: boolean;
+  sku: string;
+  name: string;
+  category: string;
+  attributes: Record<string, unknown>;
+  stock_qty: number;
+  in_stock: boolean;
+  unit_price_minor: number;
+  delivery_minor: number;
+  total_minor: number;
+  currency: Currency;
+  supported_routes: PaymentRoute[];
+  source: string;
+  screening: AgentScreeningVerdict;
+}
+
+export interface AgentRun {
+  order_id: string;
+  request_id: string;
+  text_ka: string;
+  explanation_ka: string;
+  state: string;
+  selected_offer: AgentOffer | null;
+  compared_offers: AgentOffer[];
+  quarantined_offers: Array<{
+    merchant_id: string;
+    merchant_name: string;
+    sku: string;
+    name: string;
+    total_minor: number;
+    currency: Currency;
+    screening: AgentScreeningVerdict;
+    payment_calls_made: 0;
+  }>;
+  intent: PurchaseIntent | null;
+  previous_intent: PurchaseIntent | null;
+  decision: Decision | null;
+  audit: AuditEntry[];
+  metrics: {
+    model: string;
+    mode: "gemini" | "deterministic";
+    llm_calls: number;
+    tool_calls: number;
+    input_tokens: number;
+    output_tokens: number;
+    total_tokens: number;
+    latency_ms: number;
+    screening_latency_ms: number;
+    quarantined_count: number;
+    estimated_cost_per_order_usd: number;
+    estimated_cost_per_1000_orders_usd: number;
+  };
+  payment_calls_made: 0;
+}
+
 export interface Order {
   order_id: string;
   request_id: string;
@@ -96,6 +169,7 @@ export interface Order {
   state: OrderState;
   audit: AuditEntry[];
   bank?: { quoteDigest: string; checkoutUrl?: string; authorizationExpiresAt?: string };
+  agent_run?: AgentRun;
 }
 
 export interface AuditEntry {

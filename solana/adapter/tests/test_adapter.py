@@ -121,9 +121,15 @@ class SolanaAdapterTests(unittest.TestCase):
 
     def test_fastapi_health_and_mocked_endpoints(self) -> None:
         client = TestClient(app)
-        health_resp = client.get("/health")
+        with patch(
+            "solana.adapter.main.settings.solana_rpc_url",
+            "https://devnet.helius-rpc.com/?api-key=secret-demo-key",
+        ):
+            health_resp = client.get("/health")
         self.assertEqual(health_resp.status_code, 200)
         self.assertEqual(health_resp.json()["service"], "solana-adapter")
+        self.assertEqual(health_resp.json()["rpc_url"], "https://devnet.helius-rpc.com")
+        self.assertNotIn("secret-demo-key", health_resp.text)
 
         raw_b64 = base64.b64encode(_pack_mandate()).decode("ascii")
         mock_account = {"value": {"data": [raw_b64, "base64"]}}

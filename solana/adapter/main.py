@@ -3,6 +3,7 @@ import json
 import shlex
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Query
 
@@ -42,12 +43,20 @@ async def _run_cli(args: list[str]) -> dict[str, Any]:
         ) from exc
 
 
+def _safe_rpc_origin(rpc_url: str) -> str:
+    parsed = urlsplit(rpc_url)
+    if parsed.scheme and parsed.hostname:
+        port = f":{parsed.port}" if parsed.port else ""
+        return f"{parsed.scheme}://{parsed.hostname}{port}"
+    return "configured"
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {
         "status": "ok",
         "service": "solana-adapter",
-        "rpc_url": settings.solana_rpc_url,
+        "rpc_url": _safe_rpc_origin(settings.solana_rpc_url),
     }
 
 

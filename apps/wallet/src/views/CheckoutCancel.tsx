@@ -3,6 +3,7 @@ import { paymentStatusLabel } from "../statusLabels";
 import { useEffect, useState } from "react";
 import { getPendingCheckoutOrder, refreshBankOrder, selectOrder, useWallet } from "../store";
 import { bankDemo } from "../bank";
+import { merchantDisplayName } from "../displayNames";
 import { formatMinor } from "../money";
 import { IconArrowLeft, IconCheck, IconReceipt, IconReview, IconX } from "../components/Icons";
 import { RoutePill } from "../components/Badge";
@@ -45,7 +46,7 @@ export function CheckoutCancel() {
   const [remote, setRemote] = useState<RemoteState>({ state: "idle" });
 
   useEffect(() => {
-    if (!orderId) return;
+    if (!orderId || !bankDemo) return;
     let cancelled = false;
     setRemote({ state: "loading" });
     paymentsApi
@@ -119,7 +120,7 @@ export function CheckoutCancel() {
               <div className="text-xl sm:text-2xl font-extrabold text-tbc-500 tabular tracking-tight whitespace-nowrap">
                 {formatMinor(localOrder.intent.total_minor)}
               </div>
-              <RoutePill route={localOrder.intent.route} />
+              <RoutePill route={localOrder.intent.route} offline={!bankDemo} />
             </div>
           )}
 
@@ -140,12 +141,12 @@ export function CheckoutCancel() {
               }
             />
           )}
-          {(reconciled?.order.merchant_id ?? localOrder?.intent.merchant_id) && (
+          {(reconciled?.order.merchant_id ?? localOrder?.agent_run?.selected_offer?.merchant_name ?? localOrder?.intent.merchant_id) && (
             <Field
               label={t("merchant")}
               value={
-                (reconciled?.order.merchant_id ??
-                  localOrder?.intent.merchant_id) as string
+                (localOrder?.agent_run?.selected_offer?.merchant_name ??
+                  merchantDisplayName(reconciled?.order.merchant_id ?? localOrder?.intent.merchant_id ?? "")) as string
               }
             />
           )}

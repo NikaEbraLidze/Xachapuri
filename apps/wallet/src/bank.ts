@@ -2,7 +2,14 @@ import grantFixture from "../../../contracts/fixtures/mandate-demo.json";
 import { api, request } from "./api";
 import type { DecisionOutcome, Mandate, OrderState, PaymentRoute, PurchaseIntent } from "./types";
 
-export const bankDemo = import.meta.env.VITE_WALLET_BANK_DEMO === "1";
+// The app runs the integrated sandbox flow by default. Set this to "0" only
+// when you explicitly need the offline replay experience.
+const configuredWalletMode = import.meta.env.VITE_WALLET_MODE?.trim().toLowerCase();
+export const bankDemo = configuredWalletMode === "offline-replay"
+  ? false
+  : configuredWalletMode === "test"
+    ? true
+    : import.meta.env.VITE_WALLET_BANK_DEMO !== "0";
 
 export interface MandateGrant extends Omit<Mandate, "revoked_at"> {
   principal_type: "customer" | "cfo";

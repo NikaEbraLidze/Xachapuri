@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 from uuid import uuid4
 
 from .catalog.composite import CompositeCatalogProvider
@@ -20,21 +20,28 @@ from .store import MerchantStore
 def compute_quote_digest(
     *,
     merchant_id: str,
+    seller_tax_id: str | None = None,
+    seller_vat_registered: bool | None = None,
     currency: str,
     items: list[QuoteItem],
     delivery_minor: int,
     total_minor: int,
     quote_expires_at: datetime,
+    delivery_date: date | None = None,
 ) -> str:
     """Compute a deterministic SHA-256 digest binding the exact quote terms."""
     canonical = {
         "merchant_id": merchant_id,
+        "seller_tax_id": seller_tax_id,
+        "seller_vat_registered": seller_vat_registered,
         "currency": currency,
         "items": [item.model_dump() for item in items],
         "delivery_minor": delivery_minor,
         "total_minor": total_minor,
         "quote_expires_at": quote_expires_at.astimezone(UTC).isoformat(),
     }
+    if delivery_date is not None:
+        canonical["delivery_date"] = delivery_date.isoformat()
     encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
@@ -43,11 +50,14 @@ def with_expiry(quote: Quote, *, status: str, quote_expires_at: datetime) -> Quo
     """Copy a quote with a new status/expiry and a digest recomputed over the new terms."""
     digest = compute_quote_digest(
         merchant_id=quote.merchant_id,
+        seller_tax_id=quote.seller_tax_id,
+        seller_vat_registered=quote.seller_vat_registered,
         currency=quote.currency,
         items=quote.items,
         delivery_minor=quote.delivery_minor,
         total_minor=quote.total_minor,
         quote_expires_at=quote_expires_at,
+        delivery_date=quote.delivery_date,
     )
     return quote.model_copy(
         update={"status": status, "quote_expires_at": quote_expires_at, "quote_digest": digest}
@@ -96,6 +106,7 @@ class QuoteEngine:
 
         quote_items: list[QuoteItem] = []
         delivery_minor: int | None = None
+        delivery_date = None
 
         for req in items:
             offer = await self._catalog.get_offer(
@@ -122,6 +133,12 @@ class QuoteEngine:
                 )
             )
             delivery_minor = offer.delivery_minor
+            days = offer.attributes.get("delivery_days")
+            if type(days) is int and days >= 0:
+                promise = current.astimezone(timezone(timedelta(hours=4))).date() + timedelta(
+                    days=days
+                )
+                delivery_date = max(delivery_date, promise) if delivery_date else promise
 
         assert delivery_minor is not None
         subtotal_minor = sum(item.quantity * item.unit_price_minor for item in quote_items)
@@ -137,17 +154,23 @@ class QuoteEngine:
 
         digest = compute_quote_digest(
             merchant_id=merchant_id,
+            seller_tax_id=merchant.tax_id_demo,
+            seller_vat_registered=merchant.vat_registered,
             currency="GEL",
             items=quote_items,
             delivery_minor=delivery_minor,
             total_minor=total_minor,
             quote_expires_at=expires_at,
+            delivery_date=delivery_date,
         )
 
         quote = Quote(
+            delivery_date=delivery_date,
             quote_id=f"quote-{uuid4().hex[:12]}",
             quote_digest=digest,
             merchant_id=merchant_id,
+            seller_tax_id=merchant.tax_id_demo,
+            seller_vat_registered=merchant.vat_registered,
             currency="GEL",
             items=quote_items,
             subtotal_minor=subtotal_minor,
@@ -199,6 +222,7 @@ class QuoteEngine:
 
         recomputed_items: list[QuoteItem] = []
         current_delivery_minor: int | None = None
+        current_delivery_date = None
         for item in existing.items:
             offer = await self._catalog.get_offer(
                 merchant_id=existing.merchant_id,
@@ -229,11 +253,21 @@ class QuoteEngine:
                 )
             )
             current_delivery_minor = offer.delivery_minor
+            days = offer.attributes.get("delivery_days")
+            if type(days) is int and days >= 0:
+                promise = current.astimezone(timezone(timedelta(hours=4))).date() + timedelta(
+                    days=days
+                )
+                current_delivery_date = (
+                    max(current_delivery_date, promise) if current_delivery_date else promise
+                )
 
         assert current_delivery_minor is not None
         current_subtotal = sum(i.quantity * i.unit_price_minor for i in recomputed_items)
 
         reasons: list[str] = []
+        if current_delivery_date != existing.delivery_date:
+            reasons.append("delivery_date_changed")
         if current_delivery_minor != existing.delivery_minor:
             reasons.append("delivery_fee_changed")
         if current_subtotal != existing.subtotal_minor:

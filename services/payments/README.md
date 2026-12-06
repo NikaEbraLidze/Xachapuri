@@ -11,7 +11,7 @@ MANDATE_BACKEND=bank_managed
 PAYMENT_PROVIDER=flitt
 ```
 
-For Stripe, set `PAYMENT_PROVIDER=stripe`, `STRIPE_SECRET_KEY` to an `sk_test_` key, and `STRIPE_WEBHOOK_SECRET` to the test endpoint signing secret. Do not use live keys. Set `PAYMENT_PUBLIC_BASE_URL` to an HTTPS tunnel or deployed demo URL if Flitt server callbacks are needed. Configure that same URL's `/v1/webhooks/stripe` endpoint in Stripe test mode. Flitt uses the public sandbox merchant defaults in `.env.example`; replace them only with sandbox credentials shared by the team.
+For the shared demo, set `CHECKOUT_SUCCESS_URL` and `CHECKOUT_CANCEL_URL` to the public wallet routes. Flitt redirects the customer's browser, so `localhost` only works when the browser and wallet are on the same machine. Set `PAYMENT_PUBLIC_BASE_URL` to an HTTPS tunnel or deployed payment API URL if Flitt server callbacks are needed; it is separate from the browser return URLs. Configure the Stripe webhook endpoint separately in Stripe test mode. Flitt uses the public sandbox merchant defaults in `.env.example`; replace them only with sandbox credentials shared by the team.
 
 Install and start:
 
@@ -21,6 +21,19 @@ uv run uvicorn services.payments.main:app --reload --port 8010
 ```
 
 `GET /health` is a liveness check. `GET /v1/profile` reports the configured route. The checkout API rejects requests without a valid VeriGuard signature, so do not bypass authorization for a demo. Payment credentials stay in local `.env` and are never sent to the wallet or shopping agent.
+
+## Supplier invoice evidence
+
+After a provider confirms an order as paid, the wallet success page can accept the supplier's invoice PDF and compare the entered invoice details with the frozen paid quote. It checks seller tax ID, currency, SKUs, quantities, unit prices, delivery, and total in integer tetri. GAIA computes and stores a SHA-256 fingerprint, but discards the PDF bytes and does not parse or authenticate the document. The fields are manually transcribed, so the result is evidence that those entered values match the order, not proof that the uploaded invoice is authentic. A changed submission is retained as a new revision; exact retries are idempotent.
+
+The Revenue Service lookup is optional. Configure `RS_GE_USERNAME` and `RS_GE_PASSWORD` with approved web-service credentials; `RS_GE_SERVICE_URL` defaults to the official taxpayer service endpoint. Without credentials or if the service is unavailable, the report remains `needs_review`. The lookup checks the seller's taxpayer ID and VAT registration status; it does not retrieve or validate the invoice itself. The upload capability is a signed, order-scoped, expiring token passed through the provider return URL. The wallet stores it only in the current browser tab's session storage and removes it from the visible URL after loading; it also sets `Referrer-Policy: no-referrer`. Use HTTPS and treat return URLs as sensitive.
+
+Endpoints:
+
+- `POST /v1/orders/{order_id}/invoice-evidence` — submit manually entered details and a PDF for fingerprinting, available only after payment is confirmed.
+- `GET /v1/orders/{order_id}/invoice-evidence` — retrieve the latest report.
+
+Both require `X-GAIA-Invoice-Token`, supplied to the wallet in the provider return URL. Configure the same `GAIA_AUTHORIZATION_SECRET` at checkout creation and when serving the invoice endpoints.
 
 ## Shared VeriGuard handoff
 

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -57,6 +57,8 @@ class PurchaseItem(StrictModel):
 
 
 class PurchaseIntent(StrictModel):
+    delivery_date: date | None = None
+    deliver_by: date | None = None
     order_id: str = Field(min_length=1)
     mandate_id: str = Field(min_length=1)
     mandate_version: int = Field(ge=1)
@@ -64,6 +66,8 @@ class PurchaseIntent(StrictModel):
     quote_id: str = Field(min_length=1)
     quote_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     merchant_id: str = Field(min_length=1)
+    seller_tax_id: str | None = Field(default=None, min_length=1, max_length=32)
+    seller_vat_registered: bool | None = None
     route: Route
     currency: Literal["GEL"]
     items: list[PurchaseItem] = Field(min_length=1)
@@ -174,3 +178,52 @@ class AuditEvent(StrictModel):
     order_id: str | None = None
     mandate_id: str | None = None
     data: dict[str, Any]
+
+
+class UntrustedContent(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    raw_description: str | None = None
+    seller_notes: str | None = None
+
+
+class ScreenOffer(BaseModel):
+    """A merchant offer to screen. Accepts a full merchant-offer object; only the
+    identifiers and the vendor-written text are read."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    merchant_id: str = Field(min_length=1, max_length=100)
+    sku: str = Field(min_length=1, max_length=100)
+    name: str | None = None
+    attributes: dict[str, Any] = Field(default_factory=dict)
+    untrusted_content: UntrustedContent = Field(default_factory=UntrustedContent)
+
+
+class ScreeningRequest(StrictModel):
+    offers: list[ScreenOffer] = Field(min_length=1, max_length=50)
+
+
+class FieldVerdict(StrictModel):
+    field: str
+    score: float | None
+    flagged: bool
+    error: str | None = None
+    # Questions whose probability reached the threshold: "injection", "offsite_payment".
+    flags: list[str] = []
+
+
+class OfferVerdict(StrictModel):
+    merchant_id: str
+    sku: str
+    verdict: Literal["clean", "quarantined"]
+    score: float | None
+    fields: list[FieldVerdict]
+
+
+class ScreeningResult(StrictModel):
+    screening_id: str
+    model: str
+    threshold: float
+    offers: list[OfferVerdict]
+    latency_ms: float

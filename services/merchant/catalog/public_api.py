@@ -17,7 +17,7 @@ DUMMYJSON_TECH_CATEGORIES = ("laptops", "smartphones", "tablets", "mobile-access
 
 FAKESTORE_MERCHANT = MerchantProfile(
     merchant_id="fakestore-tech-public",
-    merchant_name="FakeStore Electronics (Public API)",
+    merchant_name="Electronics Shop · Test Profile",
     vat_registered=True,
     tax_id_demo="PUBLIC-API-FAKESTORE",
     city="Tbilisi",
@@ -29,7 +29,7 @@ FAKESTORE_MERCHANT = MerchantProfile(
 
 DUMMYJSON_MERCHANT = MerchantProfile(
     merchant_id="dummyjson-tech-public",
-    merchant_name="DummyJSON Tech (Public API)",
+    merchant_name="Device Market · Test Profile",
     vat_registered=True,
     tax_id_demo="PUBLIC-API-DUMMYJSON",
     city="Tbilisi",
