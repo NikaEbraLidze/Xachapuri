@@ -130,3 +130,35 @@ export const IconDot = (p: P) => (
     <circle cx="4" cy="4" r="4" />
   </svg>
 );
+
+export const IconFlask = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M9 3h6" />
+    <path d="M10 3v6.2L5.6 18.2A2 2 0 0 0 7.4 21h9.2a2 2 0 0 0 1.8-2.8L14 9.2V3" />
+    <path d="M8.2 14h7.6" />
+  </svg>
+);
+
+export const IconShield = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M12 3l8 4v5c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V7l8-4z" />
+  </svg>
+);
+
+export const IconCard = (p: P) => (
+  <svg {...base} {...p}>
+    <rect x="3" y="6" width="18" height="12" rx="2" />
+    <path d="M3 10h18" />
+    <path d="M7 15h4" />
+  </svg>
+);
+
+export const IconLadder = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M7 4v16" />
+    <path d="M17 4v16" />
+    <path d="M7 8h10" />
+    <path d="M7 12h10" />
+    <path d="M7 16h10" />
+  </svg>
+);

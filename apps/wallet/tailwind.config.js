@@ -4,27 +4,37 @@ export default {
   theme: {
     extend: {
       colors: {
-        // The provided blue grid — all UI blues come from here.
-        // 50  = cream background
-        // 100 = very light periwinkle (subtle surfaces, borders)
-        // 200 = soft blue (borders, dividers)
-        // 300 = medium periwinkle (secondary text, icons)
-        // 400 = vibrant blue (accent text, hovers)
-        // 500 = deep royal (primary text, primary buttons)
-        // 600 = darker hover for 500
-        // 700 = darkest for pressed / headings
+        // Stripe-inspired neutrals (kept as `tbc` so existing class names keep working).
+        // 50  = mist page / soft surface (#F6F9FC)
+        // 100 = hairline borders (#E5EDF5)
+        // 200 = input borders (#D4DEE9)
+        // 300 = quiet / placeholders
+        // 400 = secondary body text
+        // 500 = primary ink (Downriver)
+        // 600 = heading navy
+        // 700 = deepest ink
         tbc: {
-          50: "#FCFBF9",
-          100: "#D7DCEA",
-          200: "#A1B3D7",
-          300: "#6581BF",
-          400: "#2F57AB",
-          500: "#0B389D",
-          600: "#092E82",
-          700: "#07235F",
+          50: "#F6F9FC",
+          100: "#E5EDF5",
+          200: "#D4DEE9",
+          300: "#7D8BA4",
+          400: "#50617A",
+          500: "#0A2540",
+          600: "#061B31",
+          700: "#041526",
         },
-        // Preserved cream as a semantic alias for the page bg.
-        cream: "#FCFBF9",
+        cream: "#F6F9FC",
+        // Stripe-inspired brand / action color (blurple family).
+        accent: {
+          50: "#F0F0FF",
+          100: "#E0E1FF",
+          200: "#C7C8FF",
+          300: "#9B95FF",
+          400: "#635BFF",
+          500: "#533AFD",
+          600: "#4032C8",
+          700: "#2E2B8C",
+        },
         // Reserved strictly for Solana-specific states (devnet route).
         solana: {
           purple: "#9945FF",
@@ -41,7 +51,8 @@ export default {
       },
       fontFamily: {
         sans: [
-          "Inter",
+          "Noto Sans",
+          "Noto Sans Georgian",
           "ui-sans-serif",
           "system-ui",
           "-apple-system",
@@ -57,18 +68,18 @@ export default {
         ],
       },
       boxShadow: {
-        card: "0 2px 4px rgba(11,56,157,0.04), 0 10px 30px -12px rgba(11,56,157,0.12)",
+        card: "0 1px 1px rgba(10,37,64,0.04), 0 8px 24px -12px rgba(10,37,64,0.12)",
         "card-hover":
-          "0 4px 8px rgba(11,56,157,0.06), 0 20px 40px -12px rgba(11,56,157,0.18)",
+          "0 2px 4px rgba(10,37,64,0.05), 0 16px 32px -14px rgba(10,37,64,0.16)",
         "glow-tbc":
-          "0 0 0 2px rgba(47,87,171,0.35), 0 10px 30px -8px rgba(11,56,157,0.25)",
-        hero: "0 20px 60px -20px rgba(11,56,157,0.55)",
+          "0 0 0 2px rgba(83,58,253,0.28), 0 10px 28px -10px rgba(83,58,253,0.35)",
+        hero: "0 18px 48px -20px rgba(10,37,64,0.45)",
       },
       backgroundImage: {
         "hero-blue":
-          "linear-gradient(135deg, #0B389D 0%, #2F57AB 55%, #6581BF 115%)",
+          "linear-gradient(135deg, #0A2540 0%, #533AFD 55%, #635BFF 115%)",
         "page-bg":
-          "radial-gradient(1200px 500px at 110% -10%, rgba(11,56,157,0.08), transparent 55%), radial-gradient(900px 500px at -10% 110%, rgba(47,87,171,0.06), transparent 55%), #FCFBF9",
+          "radial-gradient(1000px 420px at 100% -10%, rgba(99,91,255,0.10), transparent 55%), radial-gradient(800px 480px at -5% 100%, rgba(10,37,64,0.04), transparent 55%), #F6F9FC",
       },
     },
   },

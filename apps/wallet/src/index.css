@@ -30,38 +30,38 @@
     font-feature-settings: "cv11", "ss01";
     font-size: 16px;
     line-height: 1.5;
-    color: #0B389D;
+    color: #0A2540;
   }
   .tabular {
     font-variant-numeric: tabular-nums;
   }
   .scroll-pane {
     scrollbar-width: thin;
-    scrollbar-color: #A1B3D7 transparent;
+    scrollbar-color: #D4DEE9 transparent;
   }
   .scroll-pane::-webkit-scrollbar {
     width: 10px;
     height: 10px;
   }
   .scroll-pane::-webkit-scrollbar-thumb {
-    background: #A1B3D7;
+    background: #D4DEE9;
     border-radius: 999px;
   }
 }
 
 @layer components {
   .card {
-    @apply relative rounded-3xl border border-tbc-100 bg-white shadow-card;
+    @apply relative rounded-2xl border border-tbc-100 bg-white shadow-card;
   }
   .card-interactive {
     @apply card transition hover:border-tbc-200 hover:shadow-card-hover;
   }
   .card-active {
-    @apply border-tbc-400 shadow-glow-tbc;
+    @apply border-accent-300 shadow-glow-tbc;
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-tbc-400/50 focus:ring-offset-2 focus:ring-offset-tbc-50 disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-accent-400/45 focus:ring-offset-2 focus:ring-offset-tbc-50 disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap active:scale-[0.98];
   }
   .btn-lg {
     @apply px-5 py-3 text-base;
@@ -73,26 +73,47 @@
     @apply shrink-0;
   }
   .btn-primary {
-    @apply btn bg-tbc-500 text-white hover:bg-tbc-600;
+    @apply btn bg-accent-500 text-white shadow-[0_8px_20px_-10px_rgba(83,58,253,0.65)] hover:bg-accent-600 hover:shadow-[0_10px_24px_-10px_rgba(64,50,200,0.7)];
   }
   .btn-white {
     @apply btn bg-white text-tbc-500 hover:bg-tbc-50;
   }
   .btn-ghost {
-    @apply btn bg-white text-tbc-500 border border-tbc-200 hover:bg-tbc-50 hover:border-tbc-400;
+    @apply btn bg-white text-tbc-500 border border-tbc-100 hover:bg-tbc-50 hover:border-tbc-200;
   }
   .btn-ghost-on-blue {
     @apply btn bg-white/15 text-white border border-white/30 hover:bg-white/25;
   }
   .btn-danger {
-    @apply btn bg-white text-red-600 border border-red-300 hover:bg-red-50 hover:border-red-500;
+    @apply btn bg-white text-red-600 border border-red-200 hover:bg-red-50 hover:border-red-400;
+  }
+
+  .tablist {
+    @apply inline-flex flex-wrap items-center gap-1 p-1 rounded-full border border-tbc-100 bg-white shadow-card;
+  }
+  .tab {
+    @apply inline-flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-full text-sm font-semibold text-tbc-400 transition whitespace-nowrap hover:text-tbc-500 hover:bg-tbc-50;
+  }
+  .tab-active {
+    @apply bg-accent-500 text-white shadow-[0_6px_16px_-8px_rgba(83,58,253,0.55)] hover:bg-accent-500 hover:text-white;
+  }
+  html[lang="ka"] .tab {
+    @apply whitespace-normal text-center leading-tight;
+  }
+
+  .status-tip {
+    @apply pointer-events-none absolute left-1/2 top-[calc(100%+8px)] z-50 w-max max-w-[min(280px,70vw)] -translate-x-1/2 rounded-xl bg-tbc-600 px-3 py-2 text-left text-xs font-semibold leading-snug text-white shadow-lg;
+  }
+  .status-tip::before {
+    content: "";
+    @apply absolute left-1/2 bottom-full -translate-x-1/2 border-4 border-transparent border-b-tbc-600;
   }
 
   .pill {
     @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold leading-none whitespace-nowrap shrink-0;
   }
   .label {
-    @apply text-xs font-bold uppercase tracking-[0.14em] text-tbc-400;
+    @apply text-xs font-semibold uppercase tracking-[0.08em] text-tbc-300;
   }
   .mono {
     @apply font-mono tabular text-xs text-tbc-400;

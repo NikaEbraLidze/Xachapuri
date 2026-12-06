@@ -1,4 +1,4 @@
-import { useLanguage } from "./i18n";
+import { useLanguage, type MessageKey } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { Header } from "./components/Header";
 import { OrderPicker } from "./components/OrderPicker";
@@ -17,6 +17,7 @@ import { useWallet } from "./store";
 import { PaymentProviderSelector } from "./components/PaymentProviderSelector";
 import {
   IconAudit,
+  IconLadder,
   IconMandate,
   IconReview,
   IconRequest,
@@ -28,14 +29,15 @@ type Tab = "customerRequest" | "timeline" | "review" | "mandate" | "audit" | "of
 
 const TABS: {
   id: Tab;
+  labelKey: MessageKey;
   icon: React.ComponentType<{ width?: number; height?: number }>;
 }[] = [
-  { id: "customerRequest", icon: IconRequest },
-  { id: "offerLadder", icon: IconRequest },
-  { id: "timeline", icon: IconTimeline },
-  { id: "review", icon: IconReview },
-  { id: "mandate", icon: IconMandate },
-  { id: "audit", icon: IconAudit },
+  { id: "customerRequest", labelKey: "tabCustomerRequest", icon: IconRequest },
+  { id: "offerLadder", labelKey: "tabOfferLadder", icon: IconLadder },
+  { id: "timeline", labelKey: "timeline", icon: IconTimeline },
+  { id: "review", labelKey: "review", icon: IconReview },
+  { id: "mandate", labelKey: "mandate", icon: IconMandate },
+  { id: "audit", labelKey: "audit", icon: IconAudit },
 ];
 
 export function App() {
@@ -58,10 +60,10 @@ export function App() {
 
 function WalletHome() {
   const { t } = useLanguage();
-  const hasExampleOrders = useWallet(s => s.orders.some(order => order.example));
+  const hasExampleOrders = useWallet((s) => s.orders.some((order) => order.example));
   const { search } = useLocation();
   const tabParam = new URLSearchParams(search).get("tab");
-  const requestedTab = TABS.some(tab => tab.id === tabParam) ? tabParam as Tab : undefined;
+  const requestedTab = TABS.some((tab) => tab.id === tabParam) ? (tabParam as Tab) : undefined;
   const tab = requestedTab ?? (bankDemo ? "customerRequest" : "review");
   const [ladderVisited, setLadderVisited] = useState(tab === "offerLadder");
 
@@ -99,22 +101,16 @@ function WalletHome() {
   }
 
   return (
-    <main className={`flex-1 w-full mx-auto px-4 sm:px-6 xl:px-10 py-4 sm:py-6 grid grid-cols-1 gap-4 sm:gap-6 ${tab === "offerLadder" ? "max-w-[1240px]" : "xl:grid-cols-[minmax(0,1fr)_340px]"}`}>
-      <section className="space-y-4 sm:space-y-6 min-w-0">
+    <main
+      className={`flex-1 w-full mx-auto px-4 sm:px-6 xl:px-10 py-4 sm:py-6 grid grid-cols-1 gap-4 sm:gap-6 ${
+        tab === "offerLadder" ? "max-w-[1240px]" : "xl:grid-cols-[minmax(0,1fr)_340px]"
+      }`}
+    >
+      <section className="space-y-4 sm:space-y-5 min-w-0">
         <PaymentProviderSelector />
-        {tab !== "offerLadder" && <><OrderPicker /><HeroOrder /></>}
-        {tab !== "offerLadder" && hasExampleOrders && (
-          <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="note">
-            {t("builtInOrdersHelp")}
-          </p>
-        )}
 
-        <nav
-          className="card inline-flex flex-wrap items-center gap-1 p-1.5"
-          role="tablist"
-          aria-label={t("walletName")}
-        >
-          {TABS.map(({ id, icon: Icon }, index) => {
+        <nav className="tablist" role="tablist" aria-label={t("walletName")}>
+          {TABS.map(({ id, labelKey, icon: Icon }, index) => {
             const active = tab === id;
             return (
               <button
@@ -130,18 +126,26 @@ function WalletHome() {
                 tabIndex={active ? 0 : -1}
                 onClick={() => openTab(id)}
                 onKeyDown={(event) => onTabKeyDown(event, index)}
-                className={`inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-bold transition whitespace-nowrap ${
-                  active
-                    ? "bg-tbc-500 text-white shadow-[0_6px_14px_-6px_rgba(11,56,157,0.55)]"
-                    : "text-tbc-400 hover:text-tbc-500 hover:bg-tbc-50"
-                }`}
+                className={`tab ${active ? "tab-active" : ""}`}
               >
                 <Icon width={16} height={16} />
-                {t(id)}
+                {t(labelKey)}
               </button>
             );
           })}
         </nav>
+
+        {(tab === "timeline" || tab === "review" || tab === "audit") && (
+          <div className="space-y-3">
+            <OrderPicker compact />
+            <HeroOrder compact />
+            {hasExampleOrders && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="note">
+                {t("builtInOrdersHelp")}
+              </p>
+            )}
+          </div>
+        )}
 
         <div
           id={`tabpanel-${tab}`}
@@ -153,7 +157,9 @@ function WalletHome() {
           {tab === "customerRequest" && <RequestView onSubmitted={() => openTab("review")} />}
           {/* Keep the stream and purchase lock alive while visiting other wallet tabs. */}
           {(ladderVisited || tab === "offerLadder") && (
-            <div hidden={tab !== "offerLadder"}><OfferLadder /></div>
+            <div hidden={tab !== "offerLadder"}>
+              <OfferLadder />
+            </div>
           )}
           {tab === "timeline" && <TimelineView />}
           {tab === "review" && <ReviewPanel onOpenTimeline={() => openTab("timeline")} />}
@@ -162,9 +168,11 @@ function WalletHome() {
         </div>
       </section>
 
-      {tab !== "offerLadder" && <aside className="h-fit min-w-0 xl:sticky xl:top-[80px]">
-        <ContextRail />
-      </aside>}
+      {tab !== "offerLadder" && (
+        <aside className="h-fit min-w-0 xl:sticky xl:top-[80px]">
+          <ContextRail onNavigate={openTab} />
+        </aside>
+      )}
     </main>
   );
 }
