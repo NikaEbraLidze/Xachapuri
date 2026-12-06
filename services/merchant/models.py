@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -91,9 +91,12 @@ class QuoteItem(StrictModel):
 
 
 class Quote(StrictModel):
+    delivery_date: date | None = None
     quote_id: str = Field(min_length=1)
     quote_digest: str = Field(min_length=64, max_length=64)
     merchant_id: str = Field(min_length=1)
+    seller_tax_id: str | None = Field(default=None, min_length=1, max_length=32)
+    seller_vat_registered: bool | None = None
     currency: Literal["GEL"] = "GEL"
     items: list[QuoteItem] = Field(min_length=1)
     subtotal_minor: int = Field(ge=0)

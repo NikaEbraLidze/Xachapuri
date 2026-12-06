@@ -28,6 +28,7 @@ export function StatePill({ state }: { state: OrderState }) {
     awaiting_review:
       "bg-solana-purple-50 text-solana-purple-700 ring-1 ring-solana-purple-300",
     authorized: "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-300",
+    offline_test_authorized: "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200",
     paid: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300",
     declined: "bg-red-50 text-red-700 ring-1 ring-red-300",
     refund_initiated:
@@ -37,6 +38,8 @@ export function StatePill({ state }: { state: OrderState }) {
     rejected_by_customer: "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200",
     blocked: "bg-red-50 text-red-700 ring-1 ring-red-300",
     payment_pending: "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200",
+    offline_test_recorded: "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200",
+    offline_test_refund_recorded: "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200",
     revoked: "bg-red-50 text-red-700 ring-1 ring-red-300",
     expired: "bg-red-50 text-red-700 ring-1 ring-red-300",
     superseded: "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200",
@@ -44,8 +47,11 @@ export function StatePill({ state }: { state: OrderState }) {
   return <span className={`pill ${map[state]}`}>{orderStateLabel(state, language)}</span>;
 }
 
-export function RoutePill({ route }: { route: PaymentRoute }) {
+export function RoutePill({ route, offline = false }: { route: PaymentRoute; offline?: boolean }) {
   const { t } = useLanguage();
+  if (offline) {
+    return <span className="pill bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200">{t("offlineRoute")}</span>;
+  }
   if (route === "solana_devnet") {
     return (
       <span className="pill bg-solana-purple-100 text-solana-purple-700 ring-1 ring-solana-purple-400">

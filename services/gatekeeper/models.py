@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -57,6 +57,8 @@ class PurchaseItem(StrictModel):
 
 
 class PurchaseIntent(StrictModel):
+    delivery_date: date | None = None
+    deliver_by: date | None = None
     order_id: str = Field(min_length=1)
     mandate_id: str = Field(min_length=1)
     mandate_version: int = Field(ge=1)
@@ -64,6 +66,8 @@ class PurchaseIntent(StrictModel):
     quote_id: str = Field(min_length=1)
     quote_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     merchant_id: str = Field(min_length=1)
+    seller_tax_id: str | None = Field(default=None, min_length=1, max_length=32)
+    seller_vat_registered: bool | None = None
     route: Route
     currency: Literal["GEL"]
     items: list[PurchaseItem] = Field(min_length=1)

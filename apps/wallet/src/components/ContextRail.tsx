@@ -9,6 +9,7 @@ import { ApiError } from "../api";
 import { solanaApi, type SolanaMandateStatus } from "../solana";
 import { IconReceipt } from "./Icons";
 import { bankDemo } from "../bank";
+import { merchantDisplayName } from "../displayNames";
 
 export function ContextRail() {
   const { t } = useLanguage();
@@ -21,7 +22,7 @@ export function ContextRail() {
   const awaitingReview = orders.filter(
     (o) => o.state === "awaiting_review"
   ).length;
-  const authorized = orders.filter((o) => o.state === "authorized").length;
+  const authorized = orders.filter((o) => o.state === "authorized" || o.state === "offline_test_authorized").length;
 
   return (
     <div className="space-y-6">
@@ -54,7 +55,7 @@ export function ContextRail() {
         <dl className="mt-5 space-y-3 text-sm">
           <RowKV k={t("mandateId")} v={mandate.mandate_id} mono />
           <RowKV k={t("version")} v={`v${mandate.version}`} />
-          <RowKV k={t("merchants")} v={mandate.allowed_merchants.join(", ")} />
+          <RowKV k={t("merchants")} v={mandate.allowed_merchants.map(merchantDisplayName).join(", ")} />
           <RowKV k={t("skus")} v={mandate.allowed_skus.join(", ")} mono />
           <RowKV k={t("expires")} v={mandate.expires_at} mono />
         </dl>
@@ -86,11 +87,10 @@ export function ContextRail() {
             value={awaitingReview}
             tone={awaitingReview ? "warn" : undefined}
           />
-          <MiniStat label={t("statsAuthorized")} value={authorized} />
+          <MiniStat label={t(bankDemo ? "statsAuthorized" : "statsOfflineAuthorized")} value={authorized} />
         </div>
         <p className="mt-4 text-sm leading-relaxed text-tbc-400">
-          {t("replayedFrom")}{" "}
-          <span className="mono !text-tbc-500">contracts/fixtures</span>{!bankDemo && t("replayNote")}
+          {t(bankDemo ? "testServicesNote" : "replayNote")}
         </p>
       </section>
 

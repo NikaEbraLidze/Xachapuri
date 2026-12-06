@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
+import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 
 from .clients import HttpVeriGuardClient, McpHttpMerchantClient
 from .models import AgentRunResult, RecheckRequest, ShopRequest
+from .offer_ladder import LadderRequest, ladder_events, test_catalog
 from .planner import DuplicateOrderError, ShoppingAgent
 from .screening import HttpVeriGuardInputScreen, InputScreen, LocalHeuristicInputScreen
 from .settings import AgentSettings
@@ -69,6 +73,29 @@ def create_app(
     )
     application.state.agent = active_agent
     application.state.settings = cfg
+    ladder_runs: set[str] = set()
+
+    @application.get("/v1/agent/offer-ladder/catalog")
+    async def ladder_catalog():
+        offers = await test_catalog(active_agent)
+        return {"test_data": True, "enabled": cfg.offer_ladder_enabled,
+                "offers": [o.model_dump(exclude={"untrusted_content"}) for o in offers]}
+
+    @application.post("/v1/agent/offer-ladder/run")
+    async def run_ladder(request: LadderRequest):
+        if not cfg.offer_ladder_enabled:
+            raise HTTPException(503, "Set OFFER_LADDER_ENABLED=true to enable sandbox purchasing")
+        if request.run_id in ladder_runs:
+            raise HTTPException(409, "Run already started; reconcile this order before a new run")
+        ladder_runs.add(request.run_id)
+
+        async def stream():
+            async with httpx.AsyncClient(timeout=30) as client:
+                async for event in ladder_events(active_agent, cfg, request, client):
+                    yield json.dumps(event, ensure_ascii=False, default=str) + "\n"
+
+        return StreamingResponse(stream(), media_type="application/x-ndjson",
+                                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
     @application.get("/health")
     def health() -> dict[str, Any]:

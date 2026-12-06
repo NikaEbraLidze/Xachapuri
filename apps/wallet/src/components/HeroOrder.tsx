@@ -4,6 +4,7 @@ import { bankDemo } from "../bank";
 import { formatMinor } from "../money";
 import { RoutePill, StatePill } from "./Badge";
 import { IconReceipt, IconReview } from "./Icons";
+import { merchantDisplayName } from "../displayNames";
 
 export function HeroOrder() {
   const { language, t } = useLanguage();
@@ -50,7 +51,7 @@ export function HeroOrder() {
             </div>
             <div className="mt-2 flex justify-end gap-1.5 flex-wrap">
               <StatePill state={order.state} />
-              <RoutePill route={order.intent.route} />
+              <RoutePill route={order.intent.route} offline={!bankDemo} />
             </div>
           </div>
         </div>
@@ -63,8 +64,8 @@ export function HeroOrder() {
           />
           <HeroField
             label={t("merchant")}
-            value={order.intent.merchant_id}
-            sub={`sku ${order.intent.items[0]?.sku}`}
+            value={order.agent_run?.selected_offer?.merchant_name ?? merchantDisplayName(order.intent.merchant_id)}
+            sub={order.intent.items[0]?.sku ? `SKU ${order.intent.items[0].sku}` : undefined}
           />
           <HeroField
             label={t("mandateCap")}

@@ -63,7 +63,7 @@ def create_mcp_server(runtime: MerchantRuntime) -> FastMCP:
             merchant_id=merchant_id,
             include_public_api=include_public_api,
             delivery_city=delivery_city,
-            limit=max(1, min(limit, 50)),
+            limit=max(1, min(limit, 100)),
         )
         return {
             "count": len(offers),

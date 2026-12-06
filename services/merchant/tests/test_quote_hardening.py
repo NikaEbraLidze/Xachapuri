@@ -29,11 +29,14 @@ def _digest_ok(quote: object) -> bool:
     return (
         compute_quote_digest(
             merchant_id=quote.merchant_id,  # type: ignore[attr-defined]
+            seller_tax_id=quote.seller_tax_id,  # type: ignore[attr-defined]
+            seller_vat_registered=quote.seller_vat_registered,  # type: ignore[attr-defined]
             currency=quote.currency,  # type: ignore[attr-defined]
             items=quote.items,  # type: ignore[attr-defined]
             delivery_minor=quote.delivery_minor,  # type: ignore[attr-defined]
             total_minor=quote.total_minor,  # type: ignore[attr-defined]
             quote_expires_at=quote.quote_expires_at,  # type: ignore[attr-defined]
+            delivery_date=quote.delivery_date,  # type: ignore[attr-defined]
         )
         == quote.quote_digest
     )  # type: ignore[attr-defined]

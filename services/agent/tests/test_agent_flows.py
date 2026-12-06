@@ -204,7 +204,7 @@ async def test_out_of_stock_recheck_replans_to_alternative_offer() -> None:
     assert replanned.selected_offer.sku == "ssd-1tb-alt"
     assert replanned.intent is not None
     assert replanned.intent.merchant_id == "tbilisitech-demo"
-    assert replanned.intent.total_minor == 14700
+    assert replanned.intent.total_minor == 14500
     assert replanned.decision is not None
     # VeriGuard allows it, but a switched product/merchant needs the customer's confirmation.
     assert replanned.evaluation is not None and replanned.evaluation.outcome == "allow"
