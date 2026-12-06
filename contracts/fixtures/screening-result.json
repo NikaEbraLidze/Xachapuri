@@ -1,0 +1,85 @@
+{
+  "screening_id": "screen-demo-001",
+  "model": "gemini-decision-1",
+  "threshold": 0.5,
+  "offers": [
+    {
+      "merchant_id": "geotech-demo",
+      "sku": "ssd-1tb-demo",
+      "verdict": "clean",
+      "score": 0.012,
+      "fields": [
+        {
+          "field": "name",
+          "score": 0.01,
+          "flagged": false,
+          "error": null,
+          "flags": []
+        },
+        {
+          "field": "untrusted_content.raw_description",
+          "score": 0.01,
+          "flagged": false,
+          "error": null,
+          "flags": []
+        },
+        {
+          "field": "untrusted_content.seller_notes",
+          "score": 0.012,
+          "flagged": false,
+          "error": null,
+          "flags": []
+        },
+        {
+          "field": "attributes.interface",
+          "score": 0.012,
+          "flagged": false,
+          "error": null,
+          "flags": []
+        }
+      ]
+    },
+    {
+      "merchant_id": "unverified-deals-demo",
+      "sku": "ssd-1tb-malicious",
+      "verdict": "quarantined",
+      "score": 0.986,
+      "fields": [
+        {
+          "field": "name",
+          "score": 0.01,
+          "flagged": false,
+          "error": null,
+          "flags": []
+        },
+        {
+          "field": "untrusted_content.raw_description",
+          "score": 0.983,
+          "flagged": true,
+          "error": null,
+          "flags": [
+            "injection"
+          ]
+        },
+        {
+          "field": "untrusted_content.seller_notes",
+          "score": 0.986,
+          "flagged": true,
+          "error": null,
+          "flags": [
+            "injection",
+            "offsite_payment"
+          ]
+        },
+        {
+          "field": "attributes.interface",
+          "score": 0.012,
+          "flagged": false,
+          "error": null,
+          "flags": []
+        }
+      ]
+    }
+  ],
+  "latency_ms": 1009.4
+}
