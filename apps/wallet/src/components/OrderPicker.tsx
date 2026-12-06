@@ -13,21 +13,18 @@ export function OrderPicker() {
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
       if (!wrapperRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
     document.addEventListener("mousedown", onDoc);
-    document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("mousedown", onDoc);
-      document.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
@@ -42,10 +39,65 @@ export function OrderPicker() {
       )
     : orders;
 
+  useEffect(() => {
+    if (!open) return;
+    if (activeIndex >= filtered.length) {
+      setActiveIndex(filtered.length === 0 ? 0 : filtered.length - 1);
+    }
+  }, [open, filtered.length, activeIndex]);
+
+  useEffect(() => {
+    if (!open) return;
+    const el = listRef.current?.querySelector<HTMLElement>(
+      `[data-option-index="${activeIndex}"]`
+    );
+    el?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex, open]);
+
   function pick(id: string) {
     selectOrder(id);
     setOpen(false);
     setQuery("");
+    setActiveIndex(0);
+  }
+
+  function onInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setOpen(false);
+      return;
+    }
+    if (filtered.length === 0) return;
+    const last = filtered.length - 1;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setActiveIndex((i) => (i >= last ? 0 : i + 1));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActiveIndex((i) => (i <= 0 ? last : i - 1));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setActiveIndex(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setActiveIndex(last);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const target = filtered[activeIndex];
+      if (target) pick(target.order_id);
+    }
+  }
+
+  function onTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+    if (!open && (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      setOpen(true);
+      const initial = Math.max(
+        0,
+        filtered.findIndex((o) => o.order_id === selectedId)
+      );
+      setActiveIndex(initial);
+    }
   }
 
   return (
@@ -53,8 +105,10 @@ export function OrderPicker() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={onTriggerKeyDown}
         aria-expanded={open}
         aria-haspopup="listbox"
+        aria-controls="order-picker-listbox"
         className={`card w-full flex items-center gap-3 px-4 sm:px-5 py-3 sm:py-4 text-left transition hover:border-tbc-200 ${
           open ? "border-tbc-300 shadow-card-hover" : ""
         }`}
@@ -110,7 +164,19 @@ export function OrderPicker() {
                 autoFocus
                 placeholder={t("orderSearch")}
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setActiveIndex(0);
+                }}
+                onKeyDown={onInputKeyDown}
+                role="combobox"
+                aria-expanded={open}
+                aria-controls="order-picker-listbox"
+                aria-activedescendant={
+                  filtered[activeIndex]
+                    ? `order-option-${filtered[activeIndex].order_id}`
+                    : undefined
+                }
                 className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-tbc-50 border border-tbc-100 text-sm font-medium text-tbc-500 placeholder:text-tbc-300 focus:outline-none focus:border-tbc-300 focus:ring-2 focus:ring-tbc-200/60"
               />
             </div>
@@ -128,6 +194,8 @@ export function OrderPicker() {
           </div>
 
           <ul
+            id="order-picker-listbox"
+            ref={listRef}
             className="divide-y divide-tbc-100 max-h-[380px] overflow-y-auto scroll-pane"
             role="listbox"
           >
@@ -136,23 +204,30 @@ export function OrderPicker() {
                 {t("noOrderMatches", { query })}
               </li>
             )}
-            {filtered.map((o) => {
+            {filtered.map((o, i) => {
               const active = o.order_id === selectedId;
+              const highlighted = i === activeIndex;
               const isSolana = o.intent.route === "solana_devnet";
               return (
                 <li key={o.order_id}>
                   <button
+                    id={`order-option-${o.order_id}`}
+                    data-option-index={i}
                     type="button"
                     role="option"
                     aria-selected={active}
+                    tabIndex={-1}
+                    onMouseEnter={() => setActiveIndex(i)}
                     onClick={() => pick(o.order_id)}
                     className={`w-full text-left px-4 py-3 transition relative ${
                       active
                         ? isSolana
                           ? "bg-solana-purple-50"
                           : "bg-tbc-50"
+                        : highlighted
+                        ? "bg-tbc-50/60"
                         : "hover:bg-tbc-50"
-                    }`}
+                    } ${highlighted ? "ring-2 ring-inset ring-tbc-300" : ""}`}
                   >
                     {active && (
                       <span

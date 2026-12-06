@@ -22,7 +22,7 @@ export function HeroOrder() {
       className="relative rounded-3xl overflow-hidden text-white shadow-hero"
       style={{
         background:
-          "linear-gradient(135deg, #0B389D 0%, #2F57AB 55%, #6581BF 115%)",
+          "linear-gradient(135deg, #0B389D 0%, #0B389D 40%, #2F57AB 100%)",
       }}
     >
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(60%_60%_at_100%_0%,rgba(255,255,255,0.22),transparent_60%)]" />
@@ -31,18 +31,18 @@ export function HeroOrder() {
       <div className="relative p-5 sm:p-6 md:p-8 flex flex-col gap-5 sm:gap-6">
         <div className="flex items-start justify-between gap-4 sm:gap-5 flex-wrap">
           <div className="min-w-0 max-w-full">
-            <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.18em] text-white/80">
+            <div className="text-xs font-bold uppercase tracking-[0.18em] text-white/95">
               {t("currentOrder")}
             </div>
             <h2 className="mt-2 text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight">
               {order.intent.items[0]?.name}
             </h2>
-            <div className="font-mono tabular text-xs text-white/80 mt-1.5 truncate">
+            <div className="font-mono tabular text-xs text-white/95 mt-1.5 truncate">
               {order.order_id} · {t("quote")}{" "}{order.intent.quote_id}
             </div>
           </div>
           <div className="max-w-full text-right shrink-0">
-            <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.18em] text-white/80">
+            <div className="text-xs font-bold uppercase tracking-[0.18em] text-white/95">
               {t("total")}
             </div>
             <div className="mt-1 text-2xl sm:text-3xl md:text-4xl font-extrabold tabular tracking-tight whitespace-nowrap">
@@ -101,7 +101,7 @@ export function HeroOrder() {
             </button>
           )}
           {!awaitingReview && !canPay && (
-            <span className="text-sm text-white/90 font-medium">
+            <span className="text-sm text-white font-medium">
               {t("noAction")}
             </span>
           )}
@@ -121,14 +121,14 @@ function HeroField({
   sub?: string;
 }) {
   return (
-    <div className="rounded-2xl bg-white/12 border border-white/25 px-4 py-3 backdrop-blur-sm">
-      <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/80">
+    <div className="rounded-2xl bg-white/20 border border-white/40 px-4 py-3 backdrop-blur-sm">
+      <div className="text-xs font-bold uppercase tracking-[0.14em] text-white/95">
         {label}
       </div>
       <div className="mt-1 text-sm font-semibold text-white leading-snug">
         {value}
       </div>
-      {sub && <div className="mt-0.5 text-xs text-white/80">{sub}</div>}
+      {sub && <div className="mt-0.5 text-xs text-white/95">{sub}</div>}
     </div>
   );
 }
