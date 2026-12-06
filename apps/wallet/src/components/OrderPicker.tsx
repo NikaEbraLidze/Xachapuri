@@ -6,7 +6,7 @@ import { RoutePill, StatePill } from "./Badge";
 import { bankDemo } from "../bank";
 import { IconChevronDown, IconList, IconSearch } from "./Icons";
 
-export function OrderPicker() {
+export function OrderPicker({ compact = false }: { compact?: boolean }) {
   const { t } = useLanguage();
   const orders = useWallet((s) => s.orders);
   const selectedId = useWallet((s) => s.selectedOrderId);
@@ -110,41 +110,67 @@ export function OrderPicker() {
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-controls="order-picker-listbox"
-        className={`card w-full flex items-center gap-3 px-4 sm:px-5 py-3 sm:py-4 text-left transition hover:border-tbc-200 ${
-          open ? "border-tbc-300 shadow-card-hover" : ""
-        }`}
+        className={`w-full flex items-center text-left transition border bg-white ${
+          compact
+            ? "rounded-xl border-tbc-100 px-3 py-2 gap-2.5 shadow-sm hover:border-accent-200"
+            : "card gap-3 px-4 sm:px-5 py-3 sm:py-4 hover:border-tbc-200"
+        } ${open ? "border-accent-300 shadow-card-hover" : ""}`}
       >
-        <div className="w-10 h-10 rounded-xl bg-tbc-100 text-tbc-500 flex items-center justify-center shrink-0">
-          <IconList width={18} height={18} />
+        <div
+          className={`rounded-xl flex items-center justify-center shrink-0 ${
+            compact
+              ? "w-8 h-8 bg-accent-50 text-accent-600"
+              : "w-10 h-10 bg-tbc-50 text-accent-500"
+          }`}
+        >
+          <IconList width={compact ? 15 : 18} height={compact ? 15 : 18} />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="label">{t("order")}</div>
+          {!compact && <div className="label">{t("order")}</div>}
           {selected ? (
             <>
-              <div className="mt-0.5 flex items-center gap-2 flex-wrap">
-                <span className="text-sm sm:text-base text-tbc-500 font-bold truncate">
+              <div className={`flex items-center gap-2 flex-wrap ${compact ? "" : "mt-0.5"}`}>
+                <span
+                  className={`text-tbc-500 font-bold truncate ${
+                    compact ? "text-sm" : "text-sm sm:text-base"
+                  }`}
+                >
                   {selected.intent.items[0]?.name}
                 </span>
                 <StatePill state={selected.state} />
               </div>
-              <div className="mono mt-0.5 truncate">
-                {selected.order_id} · {formatMinor(selected.intent.total_minor)}
-              </div>
+              {!compact && (
+                <div className="mono mt-0.5 truncate">
+                  {selected.order_id} · {formatMinor(selected.intent.total_minor)}
+                </div>
+              )}
+              {compact && (
+                <div className="mono truncate text-[11px]">
+                  {formatMinor(selected.intent.total_minor)} · {selected.order_id}
+                </div>
+              )}
             </>
           ) : (
-            <div className="mt-1 text-sm text-tbc-400 font-medium">
+            <div className={`${compact ? "" : "mt-1"} text-sm text-tbc-400 font-medium`}>
               {t("selectOrder")}
             </div>
           )}
         </div>
-        <div className="hidden sm:flex items-center gap-1.5 shrink-0">
-          <span className="pill bg-tbc-50 text-tbc-500 ring-1 ring-tbc-100">
+        {!compact && (
+          <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+            <span className="pill bg-tbc-50 text-tbc-500 ring-1 ring-tbc-100">
+              {t("orderCount", { count: orders.length })}
+            </span>
+          </div>
+        )}
+        {compact && (
+          <span className="hidden sm:inline pill bg-accent-50 text-accent-600 ring-1 ring-accent-100">
             {t("orderCount", { count: orders.length })}
           </span>
-        </div>
+        )}
         <IconChevronDown
-          width={18}
-          height={18}
+          width={compact ? 16 : 18}
+          height={compact ? 16 : 18}
           className={`text-tbc-400 shrink-0 transition-transform ${
             open ? "rotate-180" : ""
           }`}
@@ -236,7 +262,7 @@ export function OrderPicker() {
                         className={`absolute left-0 top-2 bottom-2 w-1 rounded-r-full ${
                           isSolana
                             ? "bg-solana-purple shadow-[0_0_10px_rgba(153,69,255,0.6)]"
-                            : "bg-tbc-500 shadow-[0_0_10px_rgba(11,56,157,0.5)]"
+                            : "bg-accent-500 shadow-[0_0_10px_rgba(83,58,253,0.45)]"
                         }`}
                       />
                     )}

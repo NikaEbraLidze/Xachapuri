@@ -1,4 +1,4 @@
-import { useLanguage } from "./i18n";
+import { useLanguage, type MessageKey } from "./i18n";
 import { useRef, useState } from "react";
 import { Header } from "./components/Header";
 import { OrderPicker } from "./components/OrderPicker";
@@ -15,6 +15,7 @@ import { OfferLadder } from "./views/OfferLadder";
 import { bankDemo } from "./bank";
 import {
   IconAudit,
+  IconLadder,
   IconMandate,
   IconReview,
   IconRequest,
@@ -26,14 +27,15 @@ type Tab = "customerRequest" | "timeline" | "review" | "mandate" | "audit" | "of
 
 const TABS: {
   id: Tab;
+  labelKey: MessageKey;
   icon: React.ComponentType<{ width?: number; height?: number }>;
 }[] = [
-  { id: "customerRequest", icon: IconRequest },
-  { id: "offerLadder", icon: IconRequest },
-  { id: "timeline", icon: IconTimeline },
-  { id: "review", icon: IconReview },
-  { id: "mandate", icon: IconMandate },
-  { id: "audit", icon: IconAudit },
+  { id: "customerRequest", labelKey: "tabCustomerRequest", icon: IconRequest },
+  { id: "offerLadder", labelKey: "tabOfferLadder", icon: IconLadder },
+  { id: "timeline", labelKey: "timeline", icon: IconTimeline },
+  { id: "review", labelKey: "review", icon: IconReview },
+  { id: "mandate", labelKey: "mandate", icon: IconMandate },
+  { id: "audit", labelKey: "audit", icon: IconAudit },
 ];
 
 export function App() {
@@ -58,10 +60,11 @@ function WalletHome() {
   const { t } = useLanguage();
   const { search } = useLocation();
   const tabParam = new URLSearchParams(search).get("tab");
-  const requestedTab = TABS.some(tab => tab.id === tabParam) ? tabParam as Tab : undefined;
+  const requestedTab = TABS.some((tab) => tab.id === tabParam) ? (tabParam as Tab) : undefined;
   const [tab, setTab] = useState<Tab>(requestedTab ?? (bankDemo ? "customerRequest" : "review"));
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({
     customerRequest: null,
+    offerLadder: null,
     timeline: null,
     review: null,
     mandate: null,
@@ -83,16 +86,14 @@ function WalletHome() {
   }
 
   return (
-    <main className={`flex-1 w-full mx-auto px-4 sm:px-6 xl:px-10 py-4 sm:py-6 grid grid-cols-1 gap-4 sm:gap-6 ${tab === "offerLadder" ? "max-w-[1240px]" : "xl:grid-cols-[minmax(0,1fr)_340px]"}`}>
-      <section className="space-y-4 sm:space-y-6 min-w-0">
-        {tab !== "offerLadder" && <><OrderPicker /><HeroOrder /></>}
-
-        <nav
-          className="card inline-flex flex-wrap items-center gap-1 p-1.5"
-          role="tablist"
-          aria-label={t("walletName")}
-        >
-          {TABS.map(({ id, icon: Icon }, index) => {
+    <main
+      className={`flex-1 w-full mx-auto px-4 sm:px-6 xl:px-10 py-4 sm:py-6 grid grid-cols-1 gap-4 sm:gap-6 ${
+        tab === "offerLadder" ? "max-w-[1240px]" : "xl:grid-cols-[minmax(0,1fr)_340px]"
+      }`}
+    >
+      <section className="space-y-4 sm:space-y-5 min-w-0">
+        <nav className="tablist" role="tablist" aria-label={t("walletName")}>
+          {TABS.map(({ id, labelKey, icon: Icon }, index) => {
             const active = tab === id;
             return (
               <button
@@ -108,18 +109,21 @@ function WalletHome() {
                 tabIndex={active ? 0 : -1}
                 onClick={() => setTab(id)}
                 onKeyDown={(event) => onTabKeyDown(event, index)}
-                className={`inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-bold transition whitespace-nowrap ${
-                  active
-                    ? "bg-tbc-500 text-white shadow-[0_6px_14px_-6px_rgba(11,56,157,0.55)]"
-                    : "text-tbc-400 hover:text-tbc-500 hover:bg-tbc-50"
-                }`}
+                className={`tab ${active ? "tab-active" : ""}`}
               >
                 <Icon width={16} height={16} />
-                {t(id)}
+                {t(labelKey)}
               </button>
             );
           })}
         </nav>
+
+        {(tab === "timeline" || tab === "review" || tab === "audit") && (
+          <div className="space-y-3">
+            <OrderPicker compact />
+            <HeroOrder compact />
+          </div>
+        )}
 
         <div
           id={`tabpanel-${tab}`}
@@ -129,6 +133,7 @@ function WalletHome() {
           className="focus:outline-none"
         >
           {tab === "customerRequest" && <RequestView onSubmitted={() => setTab("review")} />}
+          {tab === "offerLadder" && <OfferLadder />}
           {tab === "timeline" && <TimelineView />}
           {tab === "review" && <ReviewPanel />}
           {tab === "mandate" && <MandateView />}
@@ -136,9 +141,11 @@ function WalletHome() {
         </div>
       </section>
 
-      {tab !== "offerLadder" && <aside className="h-fit min-w-0 xl:sticky xl:top-[80px]">
-        <ContextRail />
-      </aside>}
+      {tab !== "offerLadder" && (
+        <aside className="h-fit min-w-0 xl:sticky xl:top-[80px]">
+          <ContextRail onNavigate={setTab} />
+        </aside>
+      )}
     </main>
   );
 }
