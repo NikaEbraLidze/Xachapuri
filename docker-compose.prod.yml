@@ -10,6 +10,9 @@ services:
     restart: unless-stopped
     ports: !reset []
 
+  payments:
+    restart: unless-stopped
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -26,6 +29,8 @@ services:
       gatekeeper:
         condition: service_healthy
       solana-adapter:
+        condition: service_healthy
+      payments:
         condition: service_healthy
 
 volumes:

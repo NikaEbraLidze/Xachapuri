@@ -11,7 +11,7 @@ MANDATE_BACKEND=bank_managed
 PAYMENT_PROVIDER=flitt
 ```
 
-For Stripe, set `PAYMENT_PROVIDER=stripe`, `STRIPE_SECRET_KEY` to an `sk_test_` key, and `STRIPE_WEBHOOK_SECRET` to the test endpoint signing secret. Do not use live keys. Set `PAYMENT_PUBLIC_BASE_URL` to an HTTPS tunnel or deployed demo URL if Flitt server callbacks are needed. Configure that same URL's `/v1/webhooks/stripe` endpoint in Stripe test mode. Flitt uses the public sandbox merchant defaults in `.env.example`; replace them only with sandbox credentials shared by the team.
+For the shared demo, set `CHECKOUT_SUCCESS_URL` and `CHECKOUT_CANCEL_URL` to the public wallet routes. Flitt redirects the customer's browser, so `localhost` only works when the browser and wallet are on the same machine. Set `PAYMENT_PUBLIC_BASE_URL` to an HTTPS tunnel or deployed payment API URL if Flitt server callbacks are needed; it is separate from the browser return URLs. Configure the Stripe webhook endpoint separately in Stripe test mode. Flitt uses the public sandbox merchant defaults in `.env.example`; replace them only with sandbox credentials shared by the team.
 
 Install and start:
 

@@ -3,6 +3,7 @@ import type { AuditEntry, Mandate, Order, OrderState } from "./types";
 import { mandate as initialMandate, sampleOrders, requests } from "./fixtures";
 import { bank, bankDemo, bankStates, demoGrant, sandboxCheckoutUrl, type BankDecision, type MandateGrant } from "./bank";
 import { paymentsApi } from "./payments";
+import { shopWithAgent } from "./agent";
 
 interface WalletState {
   mandate: Mandate & Partial<Pick<MandateGrant, "daily_order_limit" | "daily_spend_limit_minor">>;
@@ -154,6 +155,40 @@ export async function submitRequest(text: string, revised: boolean): Promise<{ o
     request_id: `req-${id}`, text, text_en: "", text_ka: "",
     cap_minor: mandate.max_order_minor, currency: mandate.currency, created_at: now,
   };
+  if (bankDemo) {
+    const orderId = `order-${id}`;
+    const agentRun = await shopWithAgent({
+      text_ka: text,
+      mandate: toAgentMandate(mandate),
+      route,
+      order_id: orderId,
+      request_id: request.request_id,
+      delivery_city: "Tbilisi",
+    });
+    if (!agentRun.intent) {
+      throw new Error(agentRun.explanation_ka || "The shopping agent could not produce a safe quote.");
+    }
+    const order: Order = {
+      order_id: agentRun.order_id,
+      request_id: agentRun.request_id,
+      mandate,
+      intent: agentRun.intent,
+      previous_intent: agentRun.previous_intent ?? undefined,
+      state: "quoted",
+      agent_run: agentRun,
+      audit: agentRun.audit.map((entry) => ({ ...entry })),
+    };
+    set({ ...state, requests: [...state.requests, request], orders: [...state.orders, order], selectedOrderId: order.order_id });
+    try {
+      await evaluateNewOrder(order);
+      return { orderId: order.order_id };
+    } catch (error) {
+      return {
+        orderId: order.order_id,
+        decisionError: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
   const original = {
     ...sampleOrders[0].intent,
     order_id: `order-${id}`,
@@ -191,6 +226,11 @@ export async function submitRequest(text: string, revised: boolean): Promise<{ o
       decisionError: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+function toAgentMandate(mandate: Mandate): Mandate {
+  const { mandate_id, version, allowed_merchants, allowed_skus, max_order_minor, currency, expires_at } = mandate;
+  return { mandate_id, version, allowed_merchants, allowed_skus, max_order_minor, currency, expires_at };
 }
 
 export async function retryPendingOrder(orderId: string) {

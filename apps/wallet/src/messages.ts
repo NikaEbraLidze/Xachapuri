@@ -1,6 +1,12 @@
 export const messages = {
   newRequest: ["New shopping request", "ახალი შესყიდვის მოთხოვნა"],
   demoCatalogNotice: ["This demo uses sample SSD quotes. Your request is saved with the order.", "დემო იყენებს SSD-ის საცდელ შეთავაზებებს. თქვენი მოთხოვნა შეკვეთასთან ერთად ინახება."],
+  liveAgentNotice: ["Live mode sends your request to the shopping agent, which searches the MCP merchant, screens offers, and submits its quote to VeriGuard.", "Live რეჟიმში მოთხოვნა მიდის სავაჭრო აგენტთან, რომელიც ეძებს MCP მოვაჭრეს, ამოწმებს შეთავაზებებს და ფასს VeriGuard-ს უგზავნის."],
+  agentResult: ["Shopping agent result", "სავაჭრო აგენტის შედეგი"],
+  selectedOffer: ["Selected offer", "შერჩეული შეთავაზება"],
+  screeningSummary: ["{clean} clean offers · {quarantined} quarantined · {calls} payment calls", "{clean} სუფთა შეთავაზება · {quarantined} კარანტინში · {calls} გადახდის მცდელობა"],
+  quarantinedOffers: ["Quarantined offers", "კარანტინში გადატანილი შეთავაზებები"],
+  vatRegistered: ["VAT registered", "დღგ-ის გადამხდელი"],
   useSampleRequest: ["Use sample request", "საცდელი მოთხოვნის გამოყენება"],
   demoQuote: ["Sample quote", "საცდელი შეთავაზება"],
   demoOriginal: ["Original delivery · {amount}", "თავდაპირველი მიწოდება · {amount}"],

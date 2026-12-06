@@ -87,6 +87,44 @@ export function ReviewPanel() {
         </div>
       )}
 
+      {order.agent_run && (
+        <section className="mt-5 rounded-2xl border border-tbc-200 bg-tbc-50/70 p-4 sm:p-5" aria-label={t("agentResult")}>
+          <div className="label">{t("agentResult")}</div>
+          <p className="mt-2 text-sm font-medium leading-relaxed text-tbc-500" lang="ka">{order.agent_run.explanation_ka}</p>
+          {order.agent_run.selected_offer && (
+            <div className="mt-4 rounded-xl bg-white p-4 ring-1 ring-tbc-100">
+              <div className="label">{t("selectedOffer")}</div>
+              <div className="mt-1 font-bold text-tbc-500">{order.agent_run.selected_offer.name}</div>
+              <div className="mt-1 text-sm text-tbc-400">{order.agent_run.selected_offer.merchant_name} · {order.agent_run.selected_offer.merchant_id}</div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-tbc-500">
+                <span className="mono">{order.agent_run.selected_offer.sku}</span>
+                <span className="font-bold">{formatMinor(order.agent_run.selected_offer.total_minor)}</span>
+                <span>{order.agent_run.selected_offer.vat_registered ? t("vatRegistered") : "VAT not verified"}</span>
+              </div>
+            </div>
+          )}
+          <div className="mt-3 text-xs font-semibold text-tbc-400">
+            {t("screeningSummary", {
+              clean: order.agent_run.compared_offers.length,
+              quarantined: order.agent_run.quarantined_offers.length,
+              calls: order.agent_run.payment_calls_made,
+            })} · {order.agent_run.metrics.mode}
+          </div>
+          {order.agent_run.quarantined_offers.length > 0 && (
+            <details className="mt-3 text-sm">
+              <summary className="cursor-pointer font-bold text-red-700">{t("quarantinedOffers")}</summary>
+              <ul className="mt-2 space-y-2">
+                {order.agent_run.quarantined_offers.map((offer) => (
+                  <li key={`${offer.merchant_id}-${offer.sku}`} className="rounded-lg bg-red-50 p-3 text-red-800">
+                    <span className="font-semibold">{offer.name}</span> · {offer.merchant_name} · {offer.screening.reasons.join(", ")}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
+      )}
+
       <div className="mt-4 flex items-center gap-2 flex-wrap">
         <button
           className="btn-ghost"
