@@ -144,6 +144,7 @@ services:
     environment:
       MERCHANT_MCP_URL: http://merchant:8004/mcp
       VERIGUARD_BASE_URL: http://gatekeeper:8000
+      VERIGUARD_SCREEN_URL: http://gatekeeper:8000/v1/screenings
       PAYMENT_SERVICE_URL: http://payments:8010
     ports:
       - "127.0.0.1:8003:8003"
