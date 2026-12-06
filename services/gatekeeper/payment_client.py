@@ -6,6 +6,8 @@ import httpx
 
 from services.payments.models import AuthorizedOrder
 
+CHECKOUT_FIELDS = ("provider", "provider_reference", "checkout_url")
+
 
 class PaymentRejected(Exception):
     """The payment service definitely refused the checkout. No payment can follow."""
@@ -33,7 +35,15 @@ class HttpPaymentClient:
         except httpx.HTTPError as exc:
             raise PaymentUncertain(f"Payment service unreachable: {exc}") from exc
         if response.status_code == 200:
-            return response.json()
+            try:
+                link = response.json()
+            except ValueError as exc:
+                raise PaymentUncertain("Payment service returned a non-JSON response") from exc
+            if not isinstance(link, dict) or not all(
+                isinstance(link.get(k), str) for k in CHECKOUT_FIELDS
+            ):
+                raise PaymentUncertain("Payment service returned an incomplete checkout link")
+            return link
         detail = _detail(response)
         if response.status_code in {403, 422}:
             raise PaymentRejected(detail)

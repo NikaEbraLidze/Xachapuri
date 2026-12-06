@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from fastapi import FastAPI, HTTPException, Query
@@ -13,9 +14,12 @@ from .models import (
     PurchaseIntent,
     ReviewRequest,
     RevokeRequest,
+    ScreeningRequest,
+    ScreeningResult,
 )
 from .payment_client import HttpPaymentClient
 from .policy import evaluate_purchase
+from .screen import InjectionScreen
 from .service import (
     Conflict,
     NotConfigured,
@@ -27,6 +31,22 @@ from .service import (
 from .settings import Settings, settings
 from .store import Store
 
+logger = logging.getLogger("gatekeeper")
+
+
+def load_screen(config: Settings) -> InjectionScreen | None:
+    """Set up the injection screen. Without a key, screening returns 503 (fail closed)."""
+    key = config.gemini_api_key.get_secret_value() if config.gemini_api_key else ""
+    if not key:
+        logger.warning("GEMINI_API_KEY is not set; /v1/screenings is disabled")
+        return None
+    return InjectionScreen(
+        key,
+        model=config.screen_model,
+        threshold=config.screen_threshold,
+        timeout=config.screen_timeout_seconds,
+    )
+
 
 def build_service(config: Settings) -> VeriGuard:
     secret = config.gaia_authorization_secret
@@ -36,6 +56,7 @@ def build_service(config: Settings) -> VeriGuard:
         payment_client=HttpPaymentClient(config.payment_service_url),
         authorization_secret=secret.get_secret_value() if secret else None,
         authorization_ttl=timedelta(seconds=config.authorization_ttl_seconds),
+        screen=load_screen(config),
     )
 
 
@@ -74,12 +95,18 @@ def create_app(service: VeriGuard, config: Settings) -> FastAPI:
             "mandate_backend": config.mandate_backend,
             "payment_provider": config.payment_provider,
             "app_env": config.app_env,
+            "screen_model": service.screen.model_id if service.screen else "unavailable",
         }
 
     @app.post("/v1/evaluations", response_model=EvaluationResult)
     def evaluate(request: EvaluationRequest) -> EvaluationResult:
         """Stateless dry run against a supplied mandate. Issues no authority."""
         return evaluate_purchase(request)
+
+    @app.post("/v1/screenings", response_model=ScreeningResult)
+    def screen_offers(request: ScreeningRequest) -> ScreeningResult:
+        """Screen untrusted merchant text before it reaches the shopping model."""
+        return call(service.screen_offers, request)
 
     @app.post("/v1/mandates", response_model=MandateRecord, status_code=201)
     def put_mandate(grant: MandateGrant) -> MandateRecord:

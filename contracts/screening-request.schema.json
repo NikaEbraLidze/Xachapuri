@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gaia.example/contracts/screening-request.schema.json",
+  "$defs": {
+    "ScreenOffer": {
+      "description": "A merchant offer to screen. Accepts a full merchant-offer object; only the\nidentifiers and the vendor-written text are read.",
+      "properties": {
+        "merchant_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Merchant Id",
+          "type": "string"
+        },
+        "sku": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Sku",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "attributes": {
+          "additionalProperties": true,
+          "title": "Attributes",
+          "type": "object"
+        },
+        "untrusted_content": {
+          "$ref": "#/$defs/UntrustedContent"
+        }
+      },
+      "required": [
+        "merchant_id",
+        "sku"
+      ],
+      "title": "ScreenOffer",
+      "type": "object"
+    },
+    "UntrustedContent": {
+      "properties": {
+        "raw_description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Description"
+        },
+        "seller_notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seller Notes"
+        }
+      },
+      "title": "UntrustedContent",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "offers": {
+      "items": {
+        "$ref": "#/$defs/ScreenOffer"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Offers",
+      "type": "array"
+    }
+  },
+  "required": [
+    "offers"
+  ],
+  "title": "GAIA VeriGuard screening request",
+  "type": "object"
+}

@@ -81,6 +81,15 @@ CREATE TABLE IF NOT EXISTS veriguard_audit_events (
 );
 CREATE INDEX IF NOT EXISTS veriguard_audit_order_idx ON veriguard_audit_events(order_id);
 CREATE INDEX IF NOT EXISTS veriguard_audit_mandate_idx ON veriguard_audit_events(mandate_id);
+CREATE TABLE IF NOT EXISTS veriguard_quarantine (
+    merchant_id TEXT NOT NULL,
+    sku TEXT NOT NULL,
+    screening_id TEXT NOT NULL,
+    score REAL,
+    fields TEXT NOT NULL,
+    quarantined_at TEXT NOT NULL,
+    PRIMARY KEY (merchant_id, sku)
+);
 CREATE TRIGGER IF NOT EXISTS veriguard_audit_events_no_update
 BEFORE UPDATE ON veriguard_audit_events
 BEGIN SELECT RAISE(ABORT, 'audit events are append-only'); END;
@@ -271,6 +280,32 @@ class Tx:
             "SELECT * FROM veriguard_authorizations WHERE status = 'issued' AND expires_at <= ?",
             (ts(now),),
         ).fetchall()
+
+    # Quarantined listings (sticky: a later clean screening does not lift them)
+    def quarantine(
+        self,
+        merchant_id: str,
+        sku: str,
+        screening_id: str,
+        score: float | None,
+        fields: list[str],
+        now: datetime,
+    ) -> bool:
+        cursor = self.db.execute(
+            "INSERT OR IGNORE INTO veriguard_quarantine "
+            "(merchant_id, sku, screening_id, score, fields, quarantined_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (merchant_id, sku, screening_id, score, json.dumps(fields), ts(now)),
+        )
+        return cursor.rowcount > 0
+
+    def quarantined(self, merchant_id: str, skus: list[str]) -> list[str]:
+        marks = ",".join("?" * len(skus))
+        rows = self.db.execute(
+            f"SELECT sku FROM veriguard_quarantine WHERE merchant_id = ? AND sku IN ({marks})",
+            (merchant_id, *skus),
+        ).fetchall()
+        return [row["sku"] for row in rows]
 
     # Audit
     def audit(
