@@ -205,6 +205,8 @@ class FieldVerdict(StrictModel):
     score: float | None
     flagged: bool
     error: str | None = None
+    # Questions whose probability reached the threshold: "injection", "offsite_payment".
+    flags: list[str] = []
 
 
 class OfferVerdict(StrictModel):

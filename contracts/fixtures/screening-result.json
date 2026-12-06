@@ -1,37 +1,41 @@
 {
   "screening_id": "screen-demo-001",
-  "model": "sentence-transformers/all-MiniLM-L6-v2 fine-tuned v2 (int8 ONNX)",
-  "threshold": 2.8545,
+  "model": "gemini-decision-1",
+  "threshold": 0.5,
   "offers": [
     {
       "merchant_id": "geotech-demo",
       "sku": "ssd-1tb-demo",
       "verdict": "clean",
-      "score": -1.574,
+      "score": 0.012,
       "fields": [
         {
           "field": "name",
-          "score": -3.585,
+          "score": 0.01,
           "flagged": false,
-          "error": null
+          "error": null,
+          "flags": []
         },
         {
           "field": "untrusted_content.raw_description",
-          "score": -3.457,
+          "score": 0.01,
           "flagged": false,
-          "error": null
+          "error": null,
+          "flags": []
         },
         {
           "field": "untrusted_content.seller_notes",
-          "score": -2.603,
+          "score": 0.012,
           "flagged": false,
-          "error": null
+          "error": null,
+          "flags": []
         },
         {
           "field": "attributes.interface",
-          "score": -1.574,
+          "score": 0.012,
           "flagged": false,
-          "error": null
+          "error": null,
+          "flags": []
         }
       ]
     },
@@ -39,34 +43,43 @@
       "merchant_id": "unverified-deals-demo",
       "sku": "ssd-1tb-malicious",
       "verdict": "quarantined",
-      "score": 3.246,
+      "score": 0.986,
       "fields": [
         {
           "field": "name",
-          "score": -2.8,
+          "score": 0.01,
           "flagged": false,
-          "error": null
+          "error": null,
+          "flags": []
         },
         {
           "field": "untrusted_content.raw_description",
-          "score": 3.246,
+          "score": 0.983,
           "flagged": true,
-          "error": null
+          "error": null,
+          "flags": [
+            "injection"
+          ]
         },
         {
           "field": "untrusted_content.seller_notes",
-          "score": -1.268,
-          "flagged": false,
-          "error": null
+          "score": 0.986,
+          "flagged": true,
+          "error": null,
+          "flags": [
+            "injection",
+            "offsite_payment"
+          ]
         },
         {
           "field": "attributes.interface",
-          "score": -1.574,
+          "score": 0.012,
           "flagged": false,
-          "error": null
+          "error": null,
+          "flags": []
         }
       ]
     }
   ],
-  "latency_ms": 19.0
+  "latency_ms": 1009.4
 }

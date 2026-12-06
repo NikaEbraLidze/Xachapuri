@@ -37,7 +37,7 @@ from .models import (
 )
 from .payment_client import PaymentClient, PaymentRejected, PaymentUncertain
 from .policy import REVIEW_REASONS, classify, policy_reasons, quote_digest
-from .screen import TextVerdict
+from .screen import UNAVAILABLE, TextVerdict
 from .store import Store, Tx, parse_ts, ts
 
 CHECKOUT_ROUTES = frozenset({"flitt", "stripe"})
@@ -129,7 +129,13 @@ class VeriGuard:
         per_offer: list[list[FieldVerdict]] = [[] for _ in request.offers]
         for (i, name, _), v in zip(fields, verdicts, strict=True):
             per_offer[i].append(
-                FieldVerdict(field=name, score=v.score, flagged=v.flagged, error=v.error)
+                FieldVerdict(
+                    field=name,
+                    score=v.score,
+                    flagged=v.flagged,
+                    error=v.error,
+                    flags=list(v.flags),
+                )
             )
         screening_id = f"screen-{uuid.uuid4()}"
         now = self.clock()
@@ -140,8 +146,15 @@ class VeriGuard:
                 scores = [f.score for f in field_verdicts if f.score is not None]
                 score = max(scores) if scores else None
                 verdict = "quarantined" if flagged else "clean"
-                if flagged:
-                    tx.quarantine(offer.merchant_id, offer.sku, screening_id, score, flagged, now)
+                # A field the second check could not reach is withheld from the agent now,
+                # but an outage must not permanently quarantine an honest listing.
+                found = [
+                    f for f in field_verdicts
+                    if f.flagged and not (f.error or "").startswith(UNAVAILABLE)
+                ]
+                if found:
+                    names = [f.field for f in found]
+                    tx.quarantine(offer.merchant_id, offer.sku, screening_id, score, names, now)
                     tx.audit(
                         now,
                         "listing_quarantined",
@@ -149,7 +162,18 @@ class VeriGuard:
                         sku=offer.sku,
                         screening_id=screening_id,
                         score=score,
+                        fields=names,
+                        flags={f.field: f.flags for f in found if f.flags},
+                    )
+                elif flagged:
+                    tx.audit(
+                        now,
+                        "listing_withheld",
+                        merchant_id=offer.merchant_id,
+                        sku=offer.sku,
+                        screening_id=screening_id,
                         fields=flagged,
+                        reason=UNAVAILABLE,
                     )
                 results.append(
                     OfferVerdict(

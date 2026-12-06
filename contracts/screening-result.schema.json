@@ -35,6 +35,14 @@
           ],
           "default": null,
           "title": "Error"
+        },
+        "flags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Flags",
+          "type": "array"
         }
       },
       "required": [

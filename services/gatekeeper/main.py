@@ -19,7 +19,7 @@ from .models import (
 )
 from .payment_client import HttpPaymentClient
 from .policy import evaluate_purchase
-from .screen import DEFAULT_MODEL_DIR, InjectionScreen
+from .screen import InjectionScreen
 from .service import (
     Conflict,
     NotConfigured,
@@ -35,12 +35,17 @@ logger = logging.getLogger("gatekeeper")
 
 
 def load_screen(config: Settings) -> InjectionScreen | None:
-    """Load the injection screen. On failure screening returns 503 (fail closed)."""
-    try:
-        return InjectionScreen(config.screen_model_dir or DEFAULT_MODEL_DIR)
-    except Exception:
-        logger.exception("Injection screen model failed to load; /v1/screenings is disabled")
+    """Set up the injection screen. Without a key, screening returns 503 (fail closed)."""
+    key = config.gemini_api_key.get_secret_value() if config.gemini_api_key else ""
+    if not key:
+        logger.warning("GEMINI_API_KEY is not set; /v1/screenings is disabled")
         return None
+    return InjectionScreen(
+        key,
+        model=config.screen_model,
+        threshold=config.screen_threshold,
+        timeout=config.screen_timeout_seconds,
+    )
 
 
 def build_service(config: Settings) -> VeriGuard:
