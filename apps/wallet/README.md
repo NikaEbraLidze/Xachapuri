@@ -2,6 +2,19 @@
 
 The GAIA wallet collects a shopping request, lets a customer grant or revoke a spending mandate, and shows the order in Review, Timeline, and Bank Audit. The header switches between English and Georgian and remembers that preference in the browser.
 
+## Simplified layout
+
+The main navigation and current task appear first. On Request, Mandate and Audit,
+expand **Current order** to see the order picker and summary when orders exist. Review and Timeline
+keep that summary visible; **Order details** expands its request, merchant, mandate
+and quote identifiers. **Wallet details & services** reveals the mandate, live
+stats, payment diagnostics and Solana lookup. The header's **•••** menu holds
+service status, mandate identifiers and reviewer details. Agent reasoning in
+Review and the request's mode explanation also expand on demand. All information
+is retained. New disclosure labels support English and Georgian; test labels, decisions, changed prices
+and consent actions stay visible. Offer Ladder keeps its empty comparison under
+**Preview offer checks & price chart** and reveals the live panels when a run starts.
+
 ## Run the wallet
 
 Use Node 20+ and run from the repository root.

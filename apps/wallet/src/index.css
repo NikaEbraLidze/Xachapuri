@@ -102,3 +102,10 @@
     @apply bg-tbc-50 border border-tbc-100 rounded-2xl;
   }
 }
+
+.disclosure > summary { list-style: none; }
+.disclosure > summary::-webkit-details-marker { display: none; }
+.disclosure[open] > summary .disclosure-chevron { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .disclosure-chevron { transition: none; }
+}
