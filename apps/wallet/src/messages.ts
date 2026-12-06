@@ -179,6 +179,8 @@ export const messages = {
   reason: ["Reason", "მიზეზი"],
   resumeCheckout: ["Resume checkout", "გადახდის გაგრძელება"],
   continueToCheckout: ["Continue to checkout", "გადახდაზე გადასვლა"],
+  builtInOrdersHelp: ["Built-in test orders are read-only examples, not recovered payment history. Create a new shopping request to use the sandbox services.", "ჩაშენებული სატესტო შეკვეთები მხოლოდ საჩვენებელი მაგალითებია და არა აღდგენილი გადახდების ისტორია. სატესტო სერვისებისთვის შექმენით ახალი მოთხოვნა."],
+  exampleOrder: ["Test example", "სატესტო მაგალითი"],
   missingCallbackOrder: ["No order reference was supplied in the callback URL. The payment adapter should include", "დაბრუნების URL-ში შეკვეთის იდენტიფიკატორი არ არის. გადახდის ადაპტერმა უნდა დაამატოს"],
   reviewOrder: ["Review the order", "შეკვეთის განხილვა"],
   backToWallet: ["Back to wallet", "საფულეში დაბრუნება"],

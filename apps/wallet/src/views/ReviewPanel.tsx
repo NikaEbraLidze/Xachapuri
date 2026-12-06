@@ -65,7 +65,7 @@ export function ReviewPanel({ onOpenTimeline }: { onOpenTimeline: () => void }) 
           <div>
             <div className="label">{t("review")}</div>
             <h2 className="mt-1 text-xl font-extrabold text-tbc-500">
-              {t(bankDemo ? "veriguardDecision" : "offlineTestDecision")}
+              {t(bankDemo && !order.example ? "veriguardDecision" : "offlineTestDecision")}
             </h2>
           </div>
         </div>
@@ -128,7 +128,7 @@ export function ReviewPanel({ onOpenTimeline }: { onOpenTimeline: () => void }) 
       <div className="mt-4 flex items-center gap-2 flex-wrap">
         <button
           className="btn-ghost"
-          disabled={recheck.state === "loading"}
+          disabled={order.example || recheck.state === "loading"}
           onClick={async () => {
             setRecheck({ state: "loading" });
             logRecheck(order.order_id);

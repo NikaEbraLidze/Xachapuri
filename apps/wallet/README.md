@@ -45,6 +45,12 @@ Open http://localhost:5173. The wallet starts in integrated test mode by default
 
 ## Run the integrated test flow
 
+An empty integrated wallet displays the two built-in SSD example orders (135 GEL and
+the revised 160 GEL quote). A banner identifies them as read-only test examples;
+they are not recovered backend payment history and cannot be reviewed, rechecked or
+paid through the sandbox. Existing nonempty browser order lists are preserved. New
+shopping requests continue through the agent, VeriGuard and the provider sandbox.
+
 The **Offer Ladder** tab adds a streamed comparison of the 60-offer storage test catalog,
 an explicit one-order mandate, automatic Stripe test payment, and a verified receipt in
 the existing timeline. See [Offer Ladder setup](../../README.md#offer-ladder) for opt-in

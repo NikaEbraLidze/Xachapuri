@@ -50,7 +50,7 @@ export function HeroOrder() {
               {formatMinor(order.intent.total_minor)}
             </div>
             <div className="mt-2 flex justify-end gap-1.5 flex-wrap">
-              <StatePill state={order.state} />
+              <StatePill state={order.state} example={order.example} />
               <RoutePill route={order.intent.route} offline={!bankDemo} />
             </div>
           </div>

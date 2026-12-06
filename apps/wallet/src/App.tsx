@@ -13,6 +13,7 @@ import { CheckoutCancel } from "./views/CheckoutCancel";
 import { RequestView } from "./views/RequestView";
 import { OfferLadder } from "./views/OfferLadder";
 import { bankDemo } from "./bank";
+import { useWallet } from "./store";
 import {
   IconAudit,
   IconMandate,
@@ -56,6 +57,7 @@ export function App() {
 
 function WalletHome() {
   const { t } = useLanguage();
+  const hasExampleOrders = useWallet(s => s.orders.some(order => order.example));
   const { search } = useLocation();
   const tabParam = new URLSearchParams(search).get("tab");
   const requestedTab = TABS.some(tab => tab.id === tabParam) ? tabParam as Tab : undefined;
@@ -99,6 +101,11 @@ function WalletHome() {
     <main className={`flex-1 w-full mx-auto px-4 sm:px-6 xl:px-10 py-4 sm:py-6 grid grid-cols-1 gap-4 sm:gap-6 ${tab === "offerLadder" ? "max-w-[1240px]" : "xl:grid-cols-[minmax(0,1fr)_340px]"}`}>
       <section className="space-y-4 sm:space-y-6 min-w-0">
         {tab !== "offerLadder" && <><OrderPicker /><HeroOrder /></>}
+        {tab !== "offerLadder" && hasExampleOrders && (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="note">
+            {t("builtInOrdersHelp")}
+          </p>
+        )}
 
         <nav
           className="card inline-flex flex-wrap items-center gap-1 p-1.5"
