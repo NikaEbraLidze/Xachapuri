@@ -1,5 +1,8 @@
 FROM node:22-alpine AS build
 
+ARG VITE_WALLET_BANK_DEMO=1
+ENV VITE_WALLET_BANK_DEMO=${VITE_WALLET_BANK_DEMO}
+
 WORKDIR /repo
 COPY contracts ./contracts
 COPY apps/wallet/package.json apps/wallet/package-lock.json ./apps/wallet/

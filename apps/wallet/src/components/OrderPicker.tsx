@@ -1,10 +1,13 @@
+import { useLanguage } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { selectOrder, useWallet } from "../store";
 import { formatMinor } from "../money";
 import { RoutePill, StatePill } from "./Badge";
+import { bankDemo } from "../bank";
 import { IconChevronDown, IconList, IconSearch } from "./Icons";
 
 export function OrderPicker() {
+  const { t } = useLanguage();
   const orders = useWallet((s) => s.orders);
   const selectedId = useWallet((s) => s.selectedOrderId);
   const selected = orders.find((o) => o.order_id === selectedId);
@@ -61,7 +64,7 @@ export function OrderPicker() {
           <IconList width={18} height={18} />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="label">order</div>
+          <div className="label">{t("order")}</div>
           {selected ? (
             <>
               <div className="mt-0.5 flex items-center gap-2 flex-wrap">
@@ -76,13 +79,13 @@ export function OrderPicker() {
             </>
           ) : (
             <div className="mt-1 text-sm text-tbc-400 font-medium">
-              Select an order
+              {t("selectOrder")}
             </div>
           )}
         </div>
         <div className="hidden sm:flex items-center gap-1.5 shrink-0">
           <span className="pill bg-tbc-50 text-tbc-500 ring-1 ring-tbc-100">
-            {orders.length} total
+            {t("orderCount", { count: orders.length })}
           </span>
         </div>
         <IconChevronDown
@@ -106,7 +109,7 @@ export function OrderPicker() {
               <input
                 type="text"
                 autoFocus
-                placeholder="Search by order id, item, merchant…"
+                placeholder={t("orderSearch")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-tbc-50 border border-tbc-100 text-sm font-medium text-tbc-500 placeholder:text-tbc-300 focus:outline-none focus:border-tbc-300 focus:ring-2 focus:ring-tbc-200/60"
@@ -114,13 +117,13 @@ export function OrderPicker() {
             </div>
             <div className="mt-2 flex items-center justify-between text-xs text-tbc-400 font-medium">
               <span>
-                {filtered.length} of {orders.length} match
+                {t("orderMatches", { matches: filtered.length, count: orders.length })}
               </span>
               <span className="hidden sm:inline">
                 <kbd className="font-mono tabular text-[10px] rounded border border-tbc-200 bg-white px-1.5 py-0.5 text-tbc-400">
                   Esc
                 </kbd>{" "}
-                to close
+                {t("closeHint")}
               </span>
             </div>
           </div>
@@ -131,7 +134,7 @@ export function OrderPicker() {
           >
             {filtered.length === 0 && (
               <li className="px-5 py-8 text-sm text-tbc-400 font-medium text-center">
-                No orders match "<span className="text-tbc-500">{query}</span>"
+                {t("noOrderMatches", { query })}
               </li>
             )}
             {filtered.map((o) => {
@@ -170,7 +173,7 @@ export function OrderPicker() {
                       {o.intent.items[0]?.name}
                     </div>
                     <div className="mt-2 flex items-center justify-between gap-2">
-                      <RoutePill route={o.intent.route} />
+                      <RoutePill route={o.intent.route} offline={!bankDemo} />
                       <span className="text-sm text-tbc-500 tabular font-extrabold whitespace-nowrap">
                         {formatMinor(o.intent.total_minor)}
                       </span>

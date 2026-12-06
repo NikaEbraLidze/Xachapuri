@@ -15,6 +15,28 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    strictPort: false,
+    strictPort: true,
+    proxy: {
+      "/api": {
+        target: process.env.GAIA_DEV_GATEKEEPER_URL || "http://127.0.0.1:8000",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, ""),
+      },
+      "/sol": {
+        target: "http://127.0.0.1:8005",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/sol/, ""),
+      },
+      "/pay": {
+        target: process.env.GAIA_DEV_PAYMENTS_URL || "http://127.0.0.1:8010",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/pay/, ""),
+      },
+      "/agent": {
+        target: process.env.GAIA_DEV_AGENT_URL || "http://127.0.0.1:8003",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/agent/, ""),
+      },
+    },
   },
 });

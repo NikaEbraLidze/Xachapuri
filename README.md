@@ -2,9 +2,9 @@
 
 GAIA is a two-day hackathon project for delegated shopping at Georgian tech shops. A customer tells an agent what to buy and how much to spend. The agent compares offers. An independent service called **VeriGuard** checks the proposed purchase before a payment adapter can act. The customer can review an exception, revoke permission, and follow an order through payment or refund.
 
-**Project status:** Integrated starter with example tech-shop orders, environment profile validation, deterministic VeriGuard evaluation, and a Flitt/Stripe payment service with short-lived order authorization, SQLite order state, signed callback handling, reconciliation, and full-refund routes. The bank-managed mandate service, trained injection classifier, wallet UI, shopping agent, and Solana program are still in progress. Provider end-to-end status must be confirmed against the team's sandbox accounts before the README claims completed purchases.
+**Project status:** Integrated starter with a wallet UI, Georgian shopping agent, MCP tech-shop merchant, VeriGuard gatekeeper, and Flitt/Stripe payment service. The wallet defaults to bank-managed test mode: it sends a request through the agent and test catalog, displays screening and policy decisions, then uses a provider sandbox for checkout. The regular shopping endpoint makes no payment calls; Offer Ladder can request a sandbox purchase through VeriGuard. The trained injection classifier, mandate signature verification, and Solana program remain in progress. Provider end-to-end status must be confirmed against the team's sandbox accounts before claiming completed purchases.
 
-## Run the starter gatekeeper
+## Run the VeriGuard gatekeeper
 
 Requirements: Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
@@ -14,15 +14,136 @@ uv sync
 uv run uvicorn services.gatekeeper.main:app --reload
 ```
 
-Open `http://127.0.0.1:8000/docs` to inspect the API. `GET /health` checks that it is running. `GET /v1/profile` reports the selected demo profile. Send the clean fixture to `POST /v1/evaluations` to see an `allow` policy result. Send the changed-quote fixture to see `review` with `order_over_limit`.
+Open `http://127.0.0.1:8000/docs` to inspect the API. `GET /health` checks that it is running. `GET /v1/profile` reports the selected demo profile. Register `contracts/fixtures/mandate-demo.json` with `POST /v1/mandates`, then send the clean fixture's `intent` to `POST /v1/decisions` to get `allow` with a reserved budget and single-use authorization. Send the changed-quote fixture's `intent` to get `review` with `order_over_limit`. `POST /v1/orders/{order_id}/checkout` hands an authorized order to the payment service. It needs `GAIA_AUTHORIZATION_SECRET` and the payment service running. See [services/gatekeeper/README.md](services/gatekeeper/README.md) for the full flow, reason codes and tests.
 
-This endpoint evaluates example data only. Its `allow` outcome does not issue payment authority, reserve a budget, or submit a checkout.
+`POST /v1/evaluations` remains a stateless dry run. It issues no payment authority.
+
+## Available HTTP endpoints
+
+The tables below list the HTTP routes currently implemented in the services. Run each service separately using its component README; local base URLs are shown here. Each FastAPI service also provides interactive docs at `/docs`, the OpenAPI schema at `/openapi.json`, and ReDoc at `/redoc`.
+
+### VeriGuard gatekeeper · `http://127.0.0.1:8000`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Liveness check. |
+| `GET` | `/v1/profile` | Show the configured mandate and payment profile. |
+| `POST` | `/v1/evaluations` | Evaluate a sample purchase against the starter policy. This does not issue payment authorization or submit payment. |
+
+### Payments · `http://127.0.0.1:8010`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Liveness check. |
+| `GET` | `/v1/profile` | Show the configured provider profile. |
+| `POST` | `/v1/checkouts` | Validate the VeriGuard authorization and create or resume a hosted Flitt or Stripe checkout. |
+| `GET` | `/v1/orders/{order_id}` | Read and reconcile a stored order with its original provider. |
+| `POST` | `/v1/webhooks/flitt` | Receive and verify Flitt server callbacks; this is a provider-to-service route. |
+| `POST` | `/v1/webhooks/stripe` | Receive and verify Stripe webhooks; this is a provider-to-service route. |
+| `POST` | `/v1/orders/{order_id}/invoice-evidence` | Compare transcribed invoice details with a paid order and fingerprint the PDF; no document extraction or authenticity check is claimed. |
+| `GET` | `/v1/orders/{order_id}/invoice-evidence` | Read the latest invoice evidence report using the scoped invoice token. |
+| `POST` | `/v1/orders/{order_id}/refund` | Request a full refund with the internal refund token and a stable refund ID. Do not call this directly from a customer browser. |
+
+### Solana Devnet adapter · `http://127.0.0.1:8005`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Adapter liveness check and configured RPC URL. |
+| `GET` | `/v1/solana/mandates/{mandate_pda}` | Read the on-chain mandate status. |
+| `GET` | `/v1/solana/receipts/{signature}/verify?merchant={pubkey}&mint={mint}&amount_minor={amount}` | Verify a finalized token credit to the expected merchant. |
+| `POST` | `/v1/solana/payments/execute` | Execute a mandate-checked Devnet payment and verify the resulting merchant credit. |
+| `POST` | `/v1/solana/mandates/{mandate_id}/revoke` | Revoke a mandate on Devnet. |
+
+### Shopping Agent · `http://127.0.0.1:8003`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Agent health, mode, model, and downstream URLs. |
+| `POST` | `/v1/agent/shop` | Search MCP merchant offers, screen untrusted text, select and quote an item, then request a VeriGuard dry-run evaluation. Makes no payment calls. |
+| `POST` | `/v1/agent/recheck` | Refresh a quote and return price, stock, or expiry changes for review. |
+| `GET` | `/v1/agent/runs/{order_id}` | Recover a saved agent result after a lost response. |
+
+### MCP Merchant · `http://127.0.0.1:8004`
+
+The merchant exposes MCP tools at `POST /mcp` and health/inspection/scenario routes. See its [component guide](services/merchant/README.md).
+
+The wallet is a browser UI. It defaults to the integrated test path through the agent and VeriGuard; set `VITE_WALLET_MODE=offline-replay` only to open the offline replay. Its `/checkout/success` and `/checkout/cancel` browser return paths are not API endpoints. See the [Mariam wallet guide](apps/wallet/README.md), [Nika agent guide](services/agent/README.md), [payment API details](services/payments/README.md), and [Solana adapter guide](solana/README.md) for setup and verification.
+
+## Offer Ladder
+
+The wallet's **Offer Ladder** tab streams test supplier offers from expensive to cheaper.
+The seed catalog contains exactly **60 offers, 20 storage models and six fictional Georgian
+suppliers**. All supplier identities, tax/VAT claims, prices, stock and calendar delivery
+promises are test data. Public sample API enrichment is separate and is excluded from this
+60-offer ladder. Existing MCP search, details, quote and refresh tools supply the offers.
+
+For **Samsung T7 Portable SSD 1 TB, up to 150 GEL including delivery, delivered tomorrow**,
+the seeded sequence presents 180 and 155 GEL (over budget), 145 GEL (delivery late), then
+135 GEL (qualifies). Lower offers include out-of-stock and unsafe listings and cheaper
+512 GB near-matches. Only arrival order is scripted: the rule evaluator computes every
+verdict from the selected exact model, cap, stock, delivery date, screening and mandate.
+The agent stops at the first qualifying offer. Changing the cap to 130 GEL runs the same
+sequence to **No qualifying offer**, with no checkout attempt.
+
+The user clicks **Authorize and run sandbox purchase** once to grant a one-order mandate.
+The agent screens merchant content using the configured input screen, refreshes the exact
+quote, obtains VeriGuard's single-use authorization, starts sandbox payment and reconciles
+the provider outcome. Delivery promises are included in the quote digest; `delivery_date`
+and `deliver_by` travel in the purchase intent, and VeriGuard blocks a missing/late promise.
+The verified order is also recorded in the wallet timeline. No Pay click or hosted checkout
+is needed with the explicit Stripe test autopay profile:
+
+```dotenv
+PAYMENT_PROVIDER=stripe
+MANDATE_BACKEND=bank_managed
+OFFER_LADDER_ENABLED=true
+STRIPE_TEST_AUTOPAY_ENABLED=true
+OFFER_LADDER_ARRIVAL_SECONDS=0.6
+```
+
+Configure `STRIPE_SECRET_KEY=sk_test_...` and the shared `GAIA_AUTHORIZATION_SECRET` locally,
+then restart payments, VeriGuard and the agent using their existing run commands. The
+autopay flag applies to this payment-service profile's Stripe checkouts; leave it false
+for hosted Stripe checkout. Flitt retains its hosted checkout/3-D Secure flow; Offer Ladder
+reports automatic payment unavailable when that profile is selected and makes no attempt.
+The Stripe test adapter creates and confirms a PaymentIntent with `pm_card_visa`, a stable
+idempotency key and the exact authorized amount. Paid is shown only after a separate Stripe
+API status lookup verifies the order, authorization, amount and currency. A pending/error
+result is never converted into a success. No real funds or physical fulfillment is involved.
+[Stripe test PaymentMethods](https://docs.stripe.com/testing?testing-method=payment-methods)
+and [PaymentIntent confirmation](https://docs.stripe.com/api/payment_intents/create).
+
+Run the reproducible isolated end-to-end verification with the existing local test credentials:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/verify_offer_ladder.py
+```
+
+This creates one Stripe sandbox payment, checks that 130 GEL creates no payment order,
+rejects duplicate runs, writes a token-redacted `.data/ladder-verify-*/report.json`, and stops
+its isolated services (ports 8100, 8103, 8104 and 8110). It uses the local heuristic input
+screen to keep the test reproducible; the normal agent's configured screen is unchanged.
+For a fresh UI rehearsal, use `--serve-only` and start Vite in another terminal with
+`GAIA_DEV_GATEKEEPER_URL=http://127.0.0.1:8100`,
+`GAIA_DEV_PAYMENTS_URL=http://127.0.0.1:8110`, and
+`GAIA_DEV_AGENT_URL=http://127.0.0.1:8103`. These are development proxy targets only.
+
+The API offers `GET /v1/agent/offer-ladder/catalog` and a newline-delimited JSON stream at
+`POST /v1/agent/offer-ladder/run`; see the [request fixture](contracts/fixtures/offer-ladder-request.json).
+An interrupted run exposes its stable `ladder-<run_id>` order ID. Reconcile that order via
+VeriGuard/payments before starting another purchase; restarting the server is not permission
+to retry a payment. Duplicate run IDs are refused for the life of the agent process, while
+the payment repository and Stripe idempotency key protect the original order across restarts.
+
+Integration touches Mariam's wallet, Nika's merchant/agent, Beka's delivery policy and shared
+quote/intent contracts, and Rohan's opt-in Stripe test adapter. The normal shopping endpoint
+continues to make no payment calls; Offer Ladder delegates payment through VeriGuard.
 
 ## Who uses it
 
 TBC is the prospective bank customer. A participating merchant supplies a catalog and checkout. An individual or family delegates the purchase. The business hypothesis is that TBC could offer the wallet as a bank service and merchants could pay for verified agent checkout. A pilot would test adoption, completion rates, review workload, and cost per completed order.
 
-The same wallet can support a small business buying IT equipment. For example, a CFO can permit up to 150 GEL per order, three orders per day, and purchases from approved VAT-registered vendors. Use labeled sample merchant and invoice records for the demo. Show missing evidence to the reviewer and preserve the receipt for the accountant.
+The same wallet can support a small business buying IT equipment. For example, a CFO can permit up to 150 GEL per order, three orders per day, and purchases from approved VAT-registered vendors. The test catalog uses clearly labeled sample suppliers and invoice profiles. Show missing evidence to the reviewer and preserve the receipt for the accountant.
 
 ## The purchase all five teammates can test
 
@@ -80,7 +201,7 @@ flowchart LR
 
 **Planned environment settings.** Select one payment route per order. Persist the selection so callbacks and refunds use the original route after a configuration change.
 
-| Demo profile | `MANDATE_BACKEND` | `PAYMENT_PROVIDER` | Completion evidence |
+| Test profile | `MANDATE_BACKEND` | `PAYMENT_PROVIDER` | Completion evidence |
 |---|---|---|---|
 | TBC checkout through Flitt | `bank_managed` | `flitt` | Verified GEL sandbox receipt. Flitt is the single Georgian checkout integration. |
 | Stripe test checkout | `bank_managed` | `stripe` | Matching payment in the team's Stripe test account. |
@@ -110,6 +231,6 @@ Reject unsupported combinations at startup. A future card checkout governed by a
 | **Day 1 · First half** | Each owner passes the independent test in their row. Connect the agent to the real input screen. Give the UI example decisions and receipts. |
 | **Day 1 · Second half** | Follow one Georgian request through to a verified Flitt receipt. Independently demonstrate a program-controlled Devnet purchase. Save both traces. |
 | **Day 2 · First half** | Connect Stripe, human review, and revocation. Run declined, duplicate, concurrent, pending, and refund cases. Collect the classifier and cost measurements. |
-| **Day 2 · Final block** | Run the demo from a fresh checkout. Add verified setup and run commands, model and library versions, and a real-versus-simulated inventory. Record the two-minute video and rehearse the ten-minute final, including failure recovery. |
+| **Day 2 · Final block** | Run the integrated test flow from a fresh checkout. Add verified setup and run commands, model and library versions, and a sandbox-versus-offline-replay inventory. Record the two-minute video and rehearse the ten-minute final, including failure recovery. |
 
 **Definition of done.** A teammate can reproduce all three claimed profiles from the README, verify the receipts, and show a blocked attempt with zero payment calls. The video opens with the tech-shop request, follows the guarded GEL purchase, and closes with Devnet payment and revocation. Keep the Stripe, approval, and refund flows available for the live final. Before submission, the team needs the public repository and video required by the hackathon. Document any unverified capability beside the working demo evidence.

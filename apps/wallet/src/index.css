@@ -2,6 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+.ladder-intro { background: radial-gradient(ellipse at 95% 0%, #dfe9fb 0%, transparent 60%), linear-gradient(135deg, #f7faff, #edf3fc); }
+.ladder-price-panel { background: linear-gradient(155deg, #f9fbff 0%, #eef3fc 100%); }
+.ladder-arrival { animation: ladder-arrive 450ms cubic-bezier(.2,.8,.2,1) both; }
+.ladder-segment { stroke-dasharray: 1; animation: ladder-draw 650ms ease both; }
+.ladder-point { animation: ladder-point-in 400ms ease both; transform-box: fill-box; transform-origin: center; }
+.ladder-live { animation: ladder-pulse 1.8s ease-in-out infinite; }
+@keyframes ladder-arrive { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes ladder-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ladder-point-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+@keyframes ladder-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .ladder-arrival, .ladder-segment, .ladder-point, .ladder-live { animation: none; }
+  .ladder-check, [aria-label="Live buyer criteria"] svg circle { transition: none !important; }
+}
+
 @layer base {
   html,
   body,
@@ -50,6 +65,12 @@
   }
   .btn-lg {
     @apply px-5 py-3 text-base;
+  }
+  html[lang="ka"] :is(.btn, .btn-primary, .btn-ghost, .btn-danger) {
+    @apply max-w-full whitespace-normal text-center;
+  }
+  html[lang="ka"] :is(.btn, .btn-primary, .btn-ghost, .btn-danger) > svg {
+    @apply shrink-0;
   }
   .btn-primary {
     @apply btn bg-tbc-500 text-white hover:bg-tbc-600;

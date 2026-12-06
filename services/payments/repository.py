@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .models import AuthorizedOrder, PaymentEvent, StoredOrder
+from .models import AuthorizedOrder, InvoiceEvidenceReport, PaymentEvent, StoredOrder
 
 
 class OrderConflict(ValueError):
@@ -43,6 +43,14 @@ class PaymentRepository:
                 );
                 CREATE INDEX IF NOT EXISTS payment_events_order_id_idx
                     ON payment_events(order_id);
+                CREATE TABLE IF NOT EXISTS invoice_evidence (
+                    order_id TEXT NOT NULL REFERENCES payment_orders(order_id),
+                    revision INTEGER NOT NULL,
+                    submission_json TEXT NOT NULL,
+                    report_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY(order_id, revision)
+                );
                 """
             )
             columns = {
@@ -83,6 +91,52 @@ class PaymentRepository:
         if row is None:
             raise UnknownOrder(order_id)
         return _stored_order(row)
+
+    def get_invoice_evidence(self, order_id: str) -> InvoiceEvidenceReport | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT report_json FROM invoice_evidence WHERE order_id = ? "
+                "ORDER BY revision DESC LIMIT 1",
+                (order_id,),
+            ).fetchone()
+        return (
+            None
+            if row is None
+            else InvoiceEvidenceReport.model_validate_json(row["report_json"])
+        )
+
+    def save_invoice_evidence(
+        self,
+        order_id: str,
+        submission_json: str,
+        report: InvoiceEvidenceReport,
+    ) -> tuple[bool, InvoiceEvidenceReport]:
+        """Store one immutable invoice report per paid order; exact retries are idempotent."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            order_row = connection.execute(
+                "SELECT status FROM payment_orders WHERE order_id = ?", (order_id,)
+            ).fetchone()
+            if order_row is None:
+                raise UnknownOrder(order_id)
+            if order_row["status"] != "paid":
+                raise OrderConflict("Invoice evidence can only be added to a paid order")
+            existing = connection.execute(
+                "SELECT revision, submission_json, report_json FROM invoice_evidence "
+                "WHERE order_id = ? ORDER BY revision DESC",
+                (order_id,),
+            ).fetchone()
+            if existing is not None and existing["submission_json"] == submission_json:
+                return False, InvoiceEvidenceReport.model_validate_json(existing["report_json"])
+            revision = 1 if existing is None else int(existing["revision"]) + 1
+            saved_report = report.model_copy(update={"revision": revision})
+            connection.execute(
+                """INSERT INTO invoice_evidence
+                   (order_id, revision, submission_json, report_json, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (order_id, revision, submission_json, saved_report.model_dump_json(), _now()),
+            )
+        return True, saved_report
 
     def mark_checkout_created(self, order_id: str, provider_reference: str, url: str) -> None:
         now = _now()

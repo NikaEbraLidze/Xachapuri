@@ -1,6 +1,7 @@
 # Python
 .venv/
 .uv-cache/
+.idea/
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -20,6 +21,7 @@ target/
 node_modules/
 
 # Generated local data
+.data/
 *.sqlite3
 *.db
 dist/

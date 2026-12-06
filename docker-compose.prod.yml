@@ -10,6 +10,14 @@ services:
     restart: unless-stopped
     ports: !reset []
 
+  merchant:
+    restart: unless-stopped
+    ports: !reset []
+
+  agent:
+    restart: unless-stopped
+    ports: !reset []
+
   solana-adapter:
     restart: unless-stopped
     ports: !reset []
@@ -34,6 +42,10 @@ services:
       gatekeeper:
         condition: service_healthy
       payments:
+        condition: service_healthy
+      merchant:
+        condition: service_healthy
+      agent:
         condition: service_healthy
       solana-adapter:
         condition: service_healthy

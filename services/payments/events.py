@@ -41,13 +41,24 @@ def parse_flitt_callback(
         "created": "pending",
         "processing": "pending",
     }
-    status = status_map.get(order_status)
+    response_code = str(payload.get("response_code") or "")
+    status = (
+        "declined"
+        if order_status == "processing" and response_code
+        else status_map.get(order_status)
+    )
     if status is None:
         raise InvalidProviderEvent("Flitt callback contains an unsupported order status")
 
     event_data = "|".join(
         str(payload.get(key, ""))
-        for key in ("payment_id", "order_status", "reversal_amount", "amount")
+        for key in (
+            "payment_id",
+            "order_status",
+            "response_code",
+            "reversal_amount",
+            "amount",
+        )
     )
     return PaymentEvent(
         event_id="flitt:" + hashlib.sha256(event_data.encode()).hexdigest(),
