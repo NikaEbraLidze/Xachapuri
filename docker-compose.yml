@@ -90,16 +90,44 @@ services:
         "8005",
       ]
 
+  payments:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    expose:
+      - "8010"
+    volumes:
+      - gaia_payment_data:/app/.data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "uv",
+          "run",
+          "--no-sync",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command:
+      [
+        "uv",
+        "run",
+        "--no-sync",
+        "uvicorn",
+        "services.payments.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8010",
+      ]
+
   # Teammate service templates — uncomment as each service becomes runnable:
-  #
-  # payments:
-  #   build: .
-  #   env_file: .env
-  #   ports: ["8002:8002"]
-  #   depends_on:
-  #     postgres: { condition: service_healthy }
-  #   command: ["uv", "run", "--no-sync", "uvicorn", "services.payments.main:app", "--host", "0.0.0.0", "--port", "8002"]
-  #
   agent:
     build:
       context: .
@@ -185,3 +213,4 @@ services:
 
 volumes:
   gaia_pgdata:
+  gaia_payment_data:

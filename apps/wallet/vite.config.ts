@@ -32,6 +32,11 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/pay/, ""),
       },
+      "/agent": {
+        target: "http://127.0.0.1:8003",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/agent/, ""),
+      },
     },
   },
 });

@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_BASE?: string;
+  readonly VITE_AGENT_API_BASE?: string;
   readonly VITE_WALLET_BANK_DEMO?: string;
 }
 

@@ -2,7 +2,7 @@
 
 GAIA is a two-day hackathon project for delegated shopping at Georgian tech shops. A customer tells an agent what to buy and how much to spend. The agent compares offers. An independent service called **VeriGuard** checks the proposed purchase before a payment adapter can act. The customer can review an exception, revoke permission, and follow an order through payment or refund.
 
-**Project status:** Integrated starter with example tech-shop orders, environment profile validation, a VeriGuard gatekeeper with bank-managed mandates, atomic daily-budget reservations, human review, revocation, an append-only audit log, and single-use quote-bound payment authorization, and a Flitt/Stripe payment service with short-lived order authorization, SQLite order state, signed callback handling, reconciliation, and full-refund routes. The trained injection classifier, mandate signature verification, wallet UI, shopping agent, and Solana program are still in progress. Provider end-to-end status must be confirmed against the team's sandbox accounts before the README claims completed purchases.
+**Project status:** Integrated starter with a wallet UI, Georgian shopping agent, MCP tech-shop merchant, VeriGuard gatekeeper, and Flitt/Stripe payment service. In bank-managed demo mode, the wallet sends a request to the agent, displays its screened offer and explanation, and submits the exact purchase intent to VeriGuard. The agent makes no payment calls; a VeriGuard authorization can be handed to the payment service for a separate provider checkout. The trained injection classifier, mandate signature verification, and Solana program remain in progress. Provider end-to-end status must be confirmed against the team's sandbox accounts before claiming completed purchases.
 
 ## Run the VeriGuard gatekeeper
 
@@ -52,7 +52,20 @@ The tables below list the HTTP routes currently implemented in the services. Run
 | `POST` | `/v1/solana/payments/execute` | Execute a mandate-checked Devnet payment and verify the resulting merchant credit. |
 | `POST` | `/v1/solana/mandates/{mandate_id}/revoke` | Revoke a mandate on Devnet. |
 
-`services/agent/` and `services/merchant/` do not currently expose HTTP APIs. The wallet is a browser UI and currently uses fixture data; its `/checkout/success` and `/checkout/cancel` browser return paths are not API endpoints. See the [Mariam wallet brief](apps/wallet/README.md), [payment API details](services/payments/README.md), and [Solana adapter guide](solana/README.md) for request schemas and run instructions.
+### Shopping Agent · `http://127.0.0.1:8003`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Agent health, mode, model, and downstream URLs. |
+| `POST` | `/v1/agent/shop` | Search MCP merchant offers, screen untrusted text, select and quote an item, then request a VeriGuard dry-run evaluation. Makes no payment calls. |
+| `POST` | `/v1/agent/recheck` | Refresh a quote and return price, stock, or expiry changes for review. |
+| `GET` | `/v1/agent/runs/{order_id}` | Recover a saved agent result after a lost response. |
+
+### MCP Merchant · `http://127.0.0.1:8004`
+
+The merchant exposes MCP tools at `POST /mcp` and health/inspection/scenario routes. See its [component guide](services/merchant/README.md).
+
+The wallet is a browser UI. Replay mode uses fixtures; bank-managed demo mode can call the agent through its `/agent` proxy, then send the resulting intent to VeriGuard. Its `/checkout/success` and `/checkout/cancel` browser return paths are not API endpoints. See the [Mariam wallet guide](apps/wallet/README.md), [Nika agent guide](services/agent/README.md), [payment API details](services/payments/README.md), and [Solana adapter guide](solana/README.md) for setup and verification.
 
 ## Who uses it
 

@@ -57,7 +57,7 @@ export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
       <h2 className="flex items-center gap-2 text-xl font-extrabold">
         <IconRequest width={20} height={20} /> {t("newRequest")}
       </h2>
-      <p className="mt-2 text-sm text-tbc-400">{t("demoCatalogNotice")}</p>
+      <p className="mt-2 text-sm text-tbc-400">{t(bankDemo ? "liveAgentNotice" : "demoCatalogNotice")}</p>
       <form onSubmit={submit} className="mt-5 space-y-4">
         <div>
           <label htmlFor="request-brief" className="label">{t("customerRequest")}</label>
@@ -70,13 +70,13 @@ export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
             {t("useSampleRequest")}
           </button>
         </div>
-        <div>
+        {!bankDemo && <div>
           <label htmlFor="request-quote" className="label">{t("demoQuote")}</label>
           <select id="request-quote" name="quote" disabled={Boolean(pendingOrderId) || busy} className="input-bg mt-1 block w-full px-3 py-2">
             <option value="original">{t("demoOriginal", { amount: formatMinor(13500) })}</option>
             <option value="revised">{t("demoRevised", { amount: formatMinor(16000) })}</option>
           </select>
-        </div>
+        </div>}
         <p className="text-sm font-semibold">{t("mandateCap")} · {formatMinor(mandate.max_order_minor)}</p>
         {!active && <p className="text-sm text-tbc-400">{t("activeMandateRequired")}</p>}
         {error && <p role="alert" className="break-words text-sm text-red-700">{pendingOrderId ? t("requestDecisionPending") : t("requestFailed")} {error}</p>}
