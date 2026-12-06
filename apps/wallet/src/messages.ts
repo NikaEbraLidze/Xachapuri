@@ -1,4 +1,12 @@
 export const messages = {
+  testModeCompact: ["Test mode", "სატესტო რეჟიმი"],
+  offlineModeCompact: ["Offline replay", "ოფლაინ რეჟიმი"],
+  comparisonPreview: ["Preview offer checks & price chart", "შეთავაზებების შემოწმებისა და ფასების დიაგრამის ნახვა"],
+  currentOrderOverview: ["Current order", "მიმდინარე შეკვეთა"],
+  walletDetails: ["Wallet details & services", "საფულის დეტალები და სერვისები"],
+  orderDetails: ["Order details", "შეკვეთის დეტალები"],
+  serviceDetails: ["Service status & profile", "სერვისების სტატუსი და პროფილი"],
+  modeDetails: ["About this test mode", "სატესტო რეჟიმის შესახებ"],
   offerLadder: ["Offer Ladder", "შეთავაზებების კიბე"],
   newRequest: ["New shopping request", "ახალი შესყიდვის მოთხოვნა"],
   replayModeNotice: ["Offline test replay uses example SSD offers and local decisions. Requests do not reach a payment provider.", "ოფლაინ სატესტო რეჟიმი იყენებს SSD-ის მაგალით შეთავაზებებსა და ლოკალურ გადაწყვეტილებებს. გადახდის პროვაიდერს მოთხოვნა არ ეგზავნება."],

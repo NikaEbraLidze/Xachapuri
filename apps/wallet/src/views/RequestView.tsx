@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { retryPendingOrder, submitRequest, useWallet } from "../store";
 import { formatMinor } from "../money";
+import { Disclosure } from "../components/Disclosure";
 import { IconRequest } from "../components/Icons";
 import { useLanguage } from "../i18n";
 import { bankDemo } from "../bank";
@@ -57,7 +58,9 @@ export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
       <h2 className="flex items-center gap-2 text-xl font-extrabold">
         <IconRequest width={20} height={20} /> {t("newRequest")}
       </h2>
-      <p className="mt-2 text-sm text-tbc-400">{t(bankDemo ? "bankTestModeNotice" : "replayModeNotice")}</p>
+      <Disclosure title={t("modeDetails")} className="mt-1 text-tbc-400">
+        <p className="text-sm">{t(bankDemo ? "bankTestModeNotice" : "replayModeNotice")}</p>
+      </Disclosure>
       <form onSubmit={submit} className="mt-5 space-y-4">
         <div>
           <label htmlFor="request-brief" className="label">{t("customerRequest")}</label>

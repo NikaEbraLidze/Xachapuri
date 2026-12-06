@@ -4,6 +4,8 @@ import { formatMinor } from "../money";
 import type { AgentOffer, PurchaseIntent } from "../types";
 import type { BankDecision } from "../bank";
 import { registerLadderMandate, registerLadderOrder, refreshBankOrder } from "../store";
+import { Disclosure } from "../components/Disclosure";
+import { useLanguage } from "../i18n";
 import { OfferLadderDisplay } from "../components/OfferLadderDisplay";
 
 type Offer = Omit<AgentOffer, "screening">;
@@ -16,6 +18,7 @@ export type Event = { type: string; message?: string; payment_calls?: number; ve
 const BASE = (import.meta.env.VITE_AGENT_API_BASE || "/agent").replace(/\/$/, "");
 
 export function OfferLadder() {
+  const { t } = useLanguage();
   const [offers, setOffers] = useState<Offer[]>([]);
   const [model, setModel] = useState("");
   const [cap, setCap] = useState("150");
@@ -107,7 +110,13 @@ export function OfferLadder() {
     </div>
     <div className="p-5 sm:p-7 space-y-5">
     {catalogLoading ? <p className="text-xs text-tbc-400">Connecting to the test supplier catalog…</p> : !enabled && event?.type !== "error" && <p className="text-sm">Offer Ladder purchasing is disabled on the agent server.</p>}
-    <OfferLadderDisplay rows={rows} busy={busy} event={event} deadline={deadline} capMinor={runCap ?? (Number(cap) * 100 || 15000)} />
+    {busy || rows.length > 0 ? (
+      <OfferLadderDisplay rows={rows} busy={busy} event={event} deadline={deadline} capMinor={runCap ?? (Number(cap) * 100 || 15000)} />
+    ) : (
+      <Disclosure title={t("comparisonPreview")}>
+        <OfferLadderDisplay rows={rows} busy={busy} event={event} deadline={deadline} capMinor={runCap ?? (Number(cap) * 100 || 15000)} />
+      </Disclosure>
+    )}
     <div role="status" aria-live="polite" className={`rounded-2xl p-5 text-sm border transition-colors duration-500 ${event?.type === "receipt" && event.verified ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-tbc-100 bg-tbc-50 text-tbc-500"}`}>
       {event?.type === "no_qualifying_offer" ? <strong>No qualifying offer · 0 payment attempts</strong>
         : event?.type === "receipt" && event.verified ? <><strong>Sandbox payment verified</strong><p>{formatMinor(event.receipt!.order.total_minor)} · {event.receipt!.provider_reference}</p><p>Stripe API confirmed amount, currency and order. {event.payment_calls} payment attempt.</p>{event.receipt?.checkout_url && <a className="underline" href={`/checkout/success${new URL(event.receipt.checkout_url).search}`}>View verified receipt</a>}</>

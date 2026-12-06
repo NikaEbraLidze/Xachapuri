@@ -1,3 +1,4 @@
+import { Disclosure } from "../components/Disclosure";
 import { useLanguage } from "../i18n";
 import { useState } from "react";
 import {
@@ -87,8 +88,7 @@ export function ReviewPanel() {
       )}
 
       {order.agent_run && (
-        <section className="mt-5 rounded-2xl border border-tbc-200 bg-tbc-50/70 p-4 sm:p-5" aria-label={t("agentResult")}>
-          <div className="label">{t("agentResult")}</div>
+        <Disclosure title={t("agentResult")} className="mt-5 rounded-2xl border border-tbc-200 bg-tbc-50/70 px-4 sm:px-5">
           <p className="mt-2 text-sm font-medium leading-relaxed text-tbc-500" lang="ka">{order.agent_run.explanation_ka}</p>
           {order.agent_run.selected_offer && (
             <div className="mt-4 rounded-xl bg-white p-4 ring-1 ring-tbc-100">
@@ -121,7 +121,7 @@ export function ReviewPanel() {
               </ul>
             </details>
           )}
-        </section>
+        </Disclosure>
       )}
 
       <div className="mt-4 flex items-center gap-2 flex-wrap">

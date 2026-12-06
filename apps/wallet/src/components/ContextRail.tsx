@@ -25,7 +25,7 @@ export function ContextRail() {
   const authorized = orders.filter((o) => o.state === "authorized" || o.state === "offline_test_authorized").length;
 
   return (
-    <div className="space-y-6">
+    <div className="grid gap-4 md:grid-cols-2 items-start pb-4">
       <section className="card p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
