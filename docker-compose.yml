@@ -144,12 +144,15 @@ services:
     environment:
       MERCHANT_MCP_URL: http://merchant:8004/mcp
       VERIGUARD_BASE_URL: http://gatekeeper:8000
+      PAYMENT_SERVICE_URL: http://payments:8010
     ports:
       - "127.0.0.1:8003:8003"
     depends_on:
       gatekeeper:
         condition: service_healthy
       merchant:
+        condition: service_healthy
+      payments:
         condition: service_healthy
     healthcheck:
       test:
