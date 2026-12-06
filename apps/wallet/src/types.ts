@@ -13,6 +13,8 @@ export interface PurchaseItem {
 }
 
 export interface PurchaseIntent {
+  delivery_date?: string | null;
+  deliver_by?: string | null;
   order_id: string;
   mandate_id: string;
   mandate_version: number;
@@ -20,6 +22,8 @@ export interface PurchaseIntent {
   quote_id: string;
   quote_digest?: string;
   merchant_id: string;
+  seller_tax_id?: string | null;
+  seller_vat_registered?: boolean | null;
   route: PaymentRoute;
   currency: Currency;
   items: PurchaseItem[];
@@ -53,7 +57,7 @@ export interface Receipt {
   provider_reference: string;
   amount_minor: number;
   currency: Currency;
-  status: "paid" | "declined" | "refunded";
+  status: "paid" | "declined" | "refunded" | "test_recorded" | "test_refund_recorded";
   recorded_at: string;
 }
 
@@ -64,6 +68,7 @@ export type OrderState =
   | "quoted"
   | "awaiting_review"
   | "authorized"
+  | "offline_test_authorized"
   | "paid"
   | "declined"
   | "refund_initiated"
@@ -71,6 +76,8 @@ export type OrderState =
   | "rejected_by_customer"
   | "blocked"
   | "payment_pending"
+  | "offline_test_recorded"
+  | "offline_test_refund_recorded"
   | "revoked"
   | "expired"
   | "superseded";

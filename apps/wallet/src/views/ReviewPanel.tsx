@@ -1,7 +1,6 @@
 import { useLanguage } from "../i18n";
 import { useState } from "react";
 import {
-  applyLiveDecision,
   canReview,
   evaluateNewOrder,
   logRecheck,
@@ -12,7 +11,7 @@ import {
 import { diffMinor, formatMinor } from "../money";
 import { DecisionPill, RoutePill } from "../components/Badge";
 import { IconArrow, IconReview } from "../components/Icons";
-import { api, ApiError } from "../api";
+import { ApiError } from "../api";
 import { bankDemo } from "../bank";
 
 export function ReviewPanel() {
@@ -65,7 +64,7 @@ export function ReviewPanel() {
           <div>
             <div className="label">{t("review")}</div>
             <h2 className="mt-1 text-xl font-extrabold text-tbc-500">
-              {t("veriguardDecision")}
+              {t(bankDemo ? "veriguardDecision" : "offlineTestDecision")}
             </h2>
           </div>
         </div>
@@ -95,11 +94,11 @@ export function ReviewPanel() {
             <div className="mt-4 rounded-xl bg-white p-4 ring-1 ring-tbc-100">
               <div className="label">{t("selectedOffer")}</div>
               <div className="mt-1 font-bold text-tbc-500">{order.agent_run.selected_offer.name}</div>
-              <div className="mt-1 text-sm text-tbc-400">{order.agent_run.selected_offer.merchant_name} · {order.agent_run.selected_offer.merchant_id}</div>
+              <div className="mt-1 text-sm text-tbc-400">{order.agent_run.selected_offer.merchant_name}</div>
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-tbc-500">
                 <span className="mono">{order.agent_run.selected_offer.sku}</span>
                 <span className="font-bold">{formatMinor(order.agent_run.selected_offer.total_minor)}</span>
-                <span>{order.agent_run.selected_offer.vat_registered ? t("vatRegistered") : "VAT not verified"}</span>
+                <span>{t("vatRegistered")}</span>
               </div>
             </div>
           )}
@@ -137,15 +136,7 @@ export function ReviewPanel() {
                 if (order.bank) await refreshBankOrder(order.order_id, false);
                 else await evaluateNewOrder(order);
               } else {
-                const result = await api.evaluate({
-                  mandate: order.mandate,
-                  intent: order.intent,
-                  now: new Date().toISOString(),
-                });
-                applyLiveDecision(order.order_id, {
-                  outcome: result.outcome,
-                  reasons: result.reasons,
-                });
+                await evaluateNewOrder(order);
               }
               setRecheck({ state: "idle" });
             } catch (e) {
@@ -279,7 +270,7 @@ function QuoteCol({
         {t("delivery")}{" "}{formatMinor(delivery)}
       </div>
       <div className="mt-2">
-        <RoutePill route={route} />
+        <RoutePill route={route} offline={!bankDemo} />
       </div>
     </div>
   );

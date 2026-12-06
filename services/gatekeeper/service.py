@@ -610,6 +610,8 @@ def _payment_order(intent: PurchaseIntent, authorization_id: str) -> AuthorizedO
         order_id=intent.order_id,
         quote_id=intent.quote_id,
         merchant_id=intent.merchant_id,
+        seller_tax_id=intent.seller_tax_id,
+        seller_vat_registered=intent.seller_vat_registered,
         currency=intent.currency,
         line_items=[
             PaymentLineItem(

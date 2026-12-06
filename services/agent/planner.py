@@ -297,6 +297,8 @@ def _build_purchase_intent(
         quote_id=quote.quote_id,
         quote_digest=quote.quote_digest,
         merchant_id=quote.merchant_id,
+        seller_tax_id=quote.seller_tax_id,
+        seller_vat_registered=quote.seller_vat_registered,
         route=route,  # type: ignore[arg-type]
         currency=quote.currency,
         items=[

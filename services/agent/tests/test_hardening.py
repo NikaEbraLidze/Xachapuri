@@ -71,9 +71,10 @@ async def test_mouse_request_never_quotes_a_hub_or_ssd() -> None:
         allowed_merchants=["geotech-demo"],
         allowed_skus=["usbc-hub-demo", "wireless-mouse-demo"],
     )
-    assert result.quote is not None
-    assert result.quote.items[0].sku == "wireless-mouse-demo"
-    assert result.state == "authorized"
+    # The shared catalog now contains storage only; a mouse request must buy nothing.
+    assert result.quote is None
+    assert result.intent is None
+    assert result.payment_calls_made == 0
 
 
 @pytest.mark.asyncio

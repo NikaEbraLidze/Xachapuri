@@ -109,7 +109,9 @@ async def test_public_api_provider_normalizes_caches_and_falls_back() -> None:
     transport = httpx.MockTransport(handler)
     async with httpx.AsyncClient(transport=transport) as client:
         rt = _make_runtime(public_api_enabled=True, http_client=client)
-        offers_first = await rt.catalog.search_offers(query="ssd", include_public_api=True)
+        offers_first = await rt.catalog.search_offers(
+            query="ssd", include_public_api=True, limit=100
+        )
         fs_offer = next(o for o in offers_first if o.source == "fakestoreapi")
         assert fs_offer.sku == "fs-elec-10"
         assert fs_offer.unit_price_minor == 109 * 270

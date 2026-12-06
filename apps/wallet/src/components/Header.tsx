@@ -37,6 +37,9 @@ export function Header() {
         </div>
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <span className={`pill ${bankDemo ? "bg-amber-50 text-amber-800 ring-1 ring-amber-300" : "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200"}`}>
+            {t(bankDemo ? "testMode" : "offlineReplayMode")}
+          </span>
           <GatekeeperChip status={gatekeeper} />
           <PaymentsChip status={payments} />
           {revokedAt ? (

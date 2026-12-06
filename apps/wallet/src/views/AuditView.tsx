@@ -4,6 +4,7 @@ import { formatMinor } from "../money";
 import { DecisionPill, RoutePill, StatePill } from "../components/Badge";
 import { IconAudit } from "../components/Icons";
 import type { Order } from "../types";
+import { bankDemo } from "../bank";
 
 export function AuditView({ onOpenTimeline }: { onOpenTimeline: () => void }) {
   const { t } = useLanguage();
@@ -69,7 +70,7 @@ export function AuditView({ onOpenTimeline }: { onOpenTimeline: () => void }) {
                   {formatMinor(o.intent.total_minor)}
                 </Td>
                 <Td>
-                  <RoutePill route={o.intent.route} />
+                  <RoutePill route={o.intent.route} offline={!bankDemo} />
                 </Td>
                 <Td>
                   <DecisionPill outcome={o.decision?.outcome} />
@@ -112,7 +113,7 @@ function OrderRowCard({ order, onOpenTimeline }: { order: Order; onOpenTimeline:
         </span>
       </div>
       <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
-        <RoutePill route={order.intent.route} />
+        <RoutePill route={order.intent.route} offline={!bankDemo} />
         <DecisionPill outcome={order.decision?.outcome} />
       </div>
       {order.decision?.reason_codes.length ? (

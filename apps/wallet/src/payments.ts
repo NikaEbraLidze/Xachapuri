@@ -42,6 +42,8 @@ export interface AuthorizedOrder {
   order_id: string;
   quote_id: string;
   merchant_id: string;
+  seller_tax_id?: string | null;
+  seller_vat_registered?: boolean | null;
   currency: "GEL";
   line_items: PaymentLineItem[];
   delivery_minor: number;
@@ -56,6 +58,43 @@ export interface StoredOrder {
   provider_reference: string | null;
   checkout_url: string | null;
   updated_at: string;
+}
+
+export interface InvoiceEvidenceSubmission {
+  invoice_number: string;
+  seller_tax_id: string;
+  seller_vat_registered: boolean | null;
+  currency: "GEL";
+  line_items: Array<{ sku: string; quantity: number; unit_amount_minor: number }>;
+  delivery_minor: number;
+  total_minor: number;
+  vat_minor: number | null;
+  document_pdf_base64: string;
+}
+
+export interface InvoiceEvidenceReport {
+  order_id: string;
+  invoice_number: string;
+  revision: number;
+  match_status: "matched" | "needs_review";
+  checks: Array<{
+    code: string;
+    passed: boolean;
+    expected: string | number | null;
+    actual: string | number | null;
+  }>;
+  taxpayer: {
+    status: "verified" | "not_configured" | "unavailable" | "mismatch";
+    tax_id: string;
+    taxpayer_name: string | null;
+    vat_registered: boolean | null;
+    vat_registration_date: string | null;
+    checked_at: string | null;
+  };
+  vat_minor: number | null;
+  document_sha256: string;
+  document_retained: false;
+  created_at: string;
 }
 
 async function request<T>(
@@ -103,4 +142,23 @@ export const paymentsApi = {
   profile: () => request<PaymentsProfile>("/v1/profile"),
   getOrder: (order_id: string) =>
     request<StoredOrder>(`/v1/orders/${encodeURIComponent(order_id)}`),
+  getInvoiceEvidence: (order_id: string, token: string) =>
+    request<InvoiceEvidenceReport>(
+      `/v1/orders/${encodeURIComponent(order_id)}/invoice-evidence`,
+      { headers: { "X-GAIA-Invoice-Token": token } }
+    ),
+  submitInvoiceEvidence: (
+    order_id: string,
+    token: string,
+    submission: InvoiceEvidenceSubmission
+  ) =>
+    request<InvoiceEvidenceReport>(
+      `/v1/orders/${encodeURIComponent(order_id)}/invoice-evidence`,
+      {
+        method: "POST",
+        headers: { "X-GAIA-Invoice-Token": token },
+        body: JSON.stringify(submission),
+      },
+      { timeoutMs: 30_000 }
+    ),
 };

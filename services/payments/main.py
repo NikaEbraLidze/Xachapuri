@@ -1,4 +1,5 @@
 import hmac
+import json
 
 import httpx
 import stripe
@@ -7,18 +8,23 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from .authorization import AuthorizationError, verify_authorization_token
 from .config import PaymentSettings
 from .events import InvalidProviderEvent, parse_flitt_callback, parse_stripe_webhook
+from .invoice_evidence import build_invoice_report, fingerprint_pdf, verify_invoice_upload_token
 from .models import (
     CheckoutLink,
     CheckoutRequest,
+    InvoiceEvidenceReport,
+    InvoiceEvidenceSubmission,
     PaymentEvent,
     RefundRequest,
     StoredOrder,
 )
 from .providers import FlittProvider, PaymentProviderError, StripeProvider
 from .repository import OrderConflict, PaymentRepository, UnknownOrder
+from .tax_registry import RevenueServiceTaxpayerClient
 
 settings = PaymentSettings()
 repository = PaymentRepository(settings.gaia_database_path)
+taxpayer_registry = RevenueServiceTaxpayerClient(settings)
 app = FastAPI(
     title="GAIA Payment Service",
     description="Sandbox checkout, verified provider events, status lookup, and refunds.",
@@ -170,6 +176,75 @@ async def stripe_webhook(
     return {"received": True, "applied": applied}
 
 
+def _verify_invoice_capability(order_id: str, token: str) -> StoredOrder:
+    try:
+        stored = repository.get_order(order_id)
+    except UnknownOrder as exc:
+        raise HTTPException(404, "Order was not found") from exc
+    secret = _secret(settings.gaia_authorization_secret)
+    if not verify_invoice_upload_token(token, stored.order, secret=secret):
+        raise HTTPException(403, "Invoice upload authorization is invalid or expired")
+    return stored
+
+
+@app.post(
+    "/v1/orders/{order_id}/invoice-evidence",
+    response_model=InvoiceEvidenceReport,
+)
+async def submit_invoice_evidence(
+    order_id: str,
+    submission: InvoiceEvidenceSubmission,
+    invoice_token: str = Header(alias="X-GAIA-Invoice-Token"),
+) -> InvoiceEvidenceReport:
+    stored = _verify_invoice_capability(order_id, invoice_token)
+    if stored.status != "paid":
+        raise HTTPException(
+            409, "Invoice evidence can only be submitted after payment is confirmed"
+        )
+    try:
+        document_sha256 = fingerprint_pdf(submission.document_pdf_base64)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    taxpayer = await taxpayer_registry.verify(submission.seller_tax_id)
+    report = build_invoice_report(
+        stored.order,
+        submission,
+        taxpayer=taxpayer,
+        document_sha256=document_sha256,
+    )
+    sanitized_submission = submission.model_dump(mode="json")
+    sanitized_submission.pop("document_pdf_base64", None)
+    sanitized_submission["document_sha256"] = document_sha256
+    canonical_submission = json.dumps(
+        sanitized_submission,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    try:
+        _created, saved_report = repository.save_invoice_evidence(
+            order_id, canonical_submission, report
+        )
+    except (UnknownOrder, OrderConflict) as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return saved_report
+
+
+@app.get(
+    "/v1/orders/{order_id}/invoice-evidence",
+    response_model=InvoiceEvidenceReport,
+)
+def get_invoice_evidence(
+    order_id: str,
+    invoice_token: str = Header(alias="X-GAIA-Invoice-Token"),
+) -> InvoiceEvidenceReport:
+    _verify_invoice_capability(order_id, invoice_token)
+    report = repository.get_invoice_evidence(order_id)
+    if report is None:
+        raise HTTPException(404, "Invoice evidence has not been submitted")
+    return report
+
+
 @app.post("/v1/orders/{order_id}/refund", response_model=StoredOrder)
 async def refund_order(
     order_id: str,
@@ -229,11 +304,14 @@ async def refund_order(
 
 
 @app.get("/v1/profile")
-def profile() -> dict[str, str]:
+def profile() -> dict[str, object]:
     return {
         "mandate_backend": settings.mandate_backend,
         "payment_provider": settings.payment_provider,
         "mode": "sandbox",
+        "autopay_enabled": (
+            settings.payment_provider == "stripe" and settings.stripe_test_autopay_enabled
+        ),
     }
 
 
