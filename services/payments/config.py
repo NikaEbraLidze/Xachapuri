@@ -3,6 +3,7 @@ from urllib.parse import urlparse
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from contracts.payment_profiles import enabled_routes
 
 
 class PaymentSettings(BaseSettings):
@@ -10,6 +11,13 @@ class PaymentSettings(BaseSettings):
 
     mandate_backend: Literal["bank_managed", "solana_devnet"] = "bank_managed"
     payment_provider: Literal["flitt", "stripe", "solana_devnet"] = "flitt"
+    payment_enabled_providers: str | None = None
+
+    @property
+    def enabled_payment_routes(self) -> tuple[str, ...]:
+        return tuple(route for route in enabled_routes(self.payment_provider, self.payment_enabled_providers)
+                     if route != "solana_devnet")
+
     flitt_merchant_id: int = 1549901
     flitt_secret_key: SecretStr = SecretStr("test")
     flitt_api_base_url: str = "https://pay.flitt.com"
@@ -28,15 +36,16 @@ class PaymentSettings(BaseSettings):
 
     @model_validator(mode="after")
     def require_sandbox_profile(self) -> "PaymentSettings":
-        if self.stripe_test_autopay_enabled and self.payment_provider != "stripe":
-            raise ValueError("STRIPE_TEST_AUTOPAY_ENABLED requires PAYMENT_PROVIDER=stripe")
+        routes = self.enabled_payment_routes
+        if self.stripe_test_autopay_enabled and "stripe" not in routes:
+            raise ValueError("STRIPE_TEST_AUTOPAY_ENABLED requires an enabled Stripe route")
         if self.mandate_backend == "solana_devnet" or self.payment_provider == "solana_devnet":
             raise ValueError("Solana checkout is handled by Ibrahim's Devnet adapter")
-        if self.payment_provider == "stripe":
+        if "stripe" in routes:
             secret = self.stripe_secret_key.get_secret_value() if self.stripe_secret_key else ""
             if not secret.startswith("sk_test_"):
                 raise ValueError("PAYMENT_PROVIDER=stripe requires a Stripe test-mode secret")
-        if self.payment_provider == "flitt":
+        if "flitt" in routes:
             key = self.flitt_secret_key.get_secret_value()
             if key != "test":
                 raise ValueError("This starter accepts Flitt sandbox credentials only")

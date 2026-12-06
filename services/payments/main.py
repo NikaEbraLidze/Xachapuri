@@ -40,7 +40,7 @@ def health() -> dict[str, str]:
 @app.post("/v1/checkouts", response_model=CheckoutLink)
 async def create_checkout(request: CheckoutRequest) -> CheckoutLink:
     order = request.order
-    if order.route != settings.payment_provider:
+    if order.route not in settings.enabled_payment_routes:
         raise HTTPException(409, "Order provider does not match this service's configured profile")
     authorization_secret = _secret(settings.gaia_authorization_secret)
     try:
@@ -308,9 +308,11 @@ def profile() -> dict[str, object]:
     return {
         "mandate_backend": settings.mandate_backend,
         "payment_provider": settings.payment_provider,
+        "enabled_payment_providers": list(settings.enabled_payment_routes),
+        "autopay_providers": ["stripe"] if settings.stripe_test_autopay_enabled else [],
         "mode": "sandbox",
         "autopay_enabled": (
-            settings.payment_provider == "stripe" and settings.stripe_test_autopay_enabled
+            "stripe" in settings.enabled_payment_routes and settings.stripe_test_autopay_enabled
         ),
     }
 

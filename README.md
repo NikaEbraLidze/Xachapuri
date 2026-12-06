@@ -8,6 +8,30 @@ GAIA was built in two days for a hackathon by a team of five. It runs on payment
 
 **Live test deployment:** [khachapuri.ibrahimm.online](https://khachapuri.ibrahimm.online)
 
+### Manually select a payment provider
+
+The wallet's **Payment provider** selector offers Flitt / TBC, Stripe and Solana
+Devnet for new purchases. Existing orders retain their original route for checkout,
+status checks and refunds. Switching a saved mandate's provider requires saving a
+new mandate version; Offer Ladder grants its selected route for that one run.
+
+Keep `PAYMENT_PROVIDER=flitt` as the default and set
+`PAYMENT_ENABLED_PROVIDERS=flitt,stripe,solana_devnet` on VeriGuard and payments to
+enable all choices. Without this opt-in, only the default route is enabled. The
+card service validates enabled Stripe test credentials at startup; Solana is routed
+to `SOLANA_ADAPTER_URL` on the gatekeeper and agent. The wallet needs `/sol` proxied
+to that adapter, or `VITE_SOLANA_BASE` pointing at its existing public proxy.
+
+Solana requires the deployed program, test mint, merchant, funded vault, owner and
+executor signing files, Node dependencies, and `SOLANA_MANDATE_ID`. Run
+`npm.cmd --prefix solana ci` and follow the Solana setup guide. The selector reports
+missing adapter setup instead of falling back to a card provider. Chain settlement
+uses Devnet test SPL tokens; GEL prices remain catalog equivalents. No real money
+is transferred. Solana refunds and card invoice evidence are not offered.
+
+The selector does not modify server environment variables or automatically enable
+production credentials. All profiles remain development/test sandboxes.
+
 <!-- screenshot:hero | type=web-app | description=Wallet Offer Ladder tab mid-run: arriving supplier offers, criteria checklist and the 135 GEL qualifying offer | priority=MUST | format=png -->
 
 ## Why it exists

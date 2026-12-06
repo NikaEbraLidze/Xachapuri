@@ -1,5 +1,7 @@
 import grantFixture from "../../../contracts/fixtures/mandate-demo.json";
 import { api, request } from "./api";
+import { selectedPaymentRoute } from "./paymentSelection";
+import { paymentsApi } from "./payments";
 import type { DecisionOutcome, Mandate, OrderState, PaymentRoute, PurchaseIntent } from "./types";
 
 // The app runs the integrated sandbox flow by default. Set this to "0" only
@@ -83,14 +85,22 @@ const post = <T,>(path: string, body?: object) =>
   request<T>(path, { method: "POST", body: body && JSON.stringify(body) }, { timeoutMs: 20000 });
 
 export const bank = {
-  async route(): Promise<"flitt" | "stripe"> {
+  async route(): Promise<PaymentRoute> {
     const profile = await api.profile();
-    if (profile.mandate_backend !== "bank_managed" ||
-        !["development", "test"].includes(profile.app_env) ||
-        (profile.payment_provider !== "flitt" && profile.payment_provider !== "stripe")) {
-      throw new Error("Expected a bank-managed Flitt or Stripe sandbox profile.");
+    const route = selectedPaymentRoute() ?? profile.payment_provider as PaymentRoute;
+    if (!["development", "test"].includes(profile.app_env) ||
+        !(profile.enabled_payment_providers ?? [profile.payment_provider]).includes(route)) {
+      throw new Error("Selected payment provider is not enabled by VeriGuard.");
     }
-    return profile.payment_provider;
+    const payment = await paymentsApi.profile(route);
+    if (payment.mode !== "sandbox" ||
+        !(payment.enabled_payment_providers ?? [payment.payment_provider]).includes(route)) {
+      throw new Error("Selected sandbox payment service is not available.");
+    }
+    if (route === "solana_devnet" && payment.missing?.length) {
+      throw new Error(`Solana Devnet setup needed: ${payment.missing.join(", ")}`);
+    }
+    return route;
   },
   saveMandate: (grant: MandateGrant) => post<MandateRecord>("/v1/mandates", grant),
   revokeMandate: (id: string) => post<MandateRecord>(`${mandatePath(id)}/revoke`),
@@ -100,7 +110,7 @@ export const bank = {
     post<BankDecision>(`${orderPath(id)}/review`, {
       action, quote_digest: digest, reviewer_id: demoGrant.principal_id,
     }),
-  checkout: (id: string) => post<{ checkout_url: string }>(`${orderPath(id)}/checkout`),
+  checkout: (id: string) => request<{ checkout_url: string }>(`${orderPath(id)}/checkout`, {method:"POST"}, {timeoutMs:90000}),
   reconcile: (id: string) => post<BankDecision>(`${orderPath(id)}/reconcile`),
   audit: (id: string) => request<BankAuditEvent[]>(`/v1/audit-events?order_id=${encodeURIComponent(id)}`),
 };

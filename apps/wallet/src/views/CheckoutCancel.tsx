@@ -39,6 +39,7 @@ export function CheckoutCancel() {
 
   const orderId = query.get("order_id") ?? getPendingCheckoutOrder();
   const reason = query.get("reason");
+  const providerParam = query.get("provider");
   const localOrder = orderId
     ? orders.find((o) => o.order_id === orderId)
     : undefined;
@@ -51,7 +52,7 @@ export function CheckoutCancel() {
     let cancelled = false;
     setRemote({ state: "loading" });
     paymentsApi
-      .getOrder(orderId)
+      .getOrder(orderId, localOrder?.intent.route ?? providerParam ?? undefined)
       .then((data) => {
         if (!cancelled) setRemote({ state: "ok", data });
         if (bankDemo) void refreshBankOrder(orderId).catch(() => undefined);
@@ -66,7 +67,7 @@ export function CheckoutCancel() {
     return () => {
       cancelled = true;
     };
-  }, [orderId, refreshVersion]);
+  }, [orderId, refreshVersion, localOrder?.intent.route, providerParam]);
 
   const reconciled = remote.state === "ok" ? remote.data : undefined;
 

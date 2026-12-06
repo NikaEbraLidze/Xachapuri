@@ -6,7 +6,7 @@ import { paymentsApi } from "./payments";
 import { shopWithAgent } from "./agent";
 
 interface WalletState {
-  mandate: Mandate & Partial<Pick<MandateGrant, "daily_order_limit" | "daily_spend_limit_minor">>;
+  mandate: Mandate & Partial<Pick<MandateGrant, "daily_order_limit" | "daily_spend_limit_minor" | "allowed_routes">>;
   orders: Order[];
   requests: typeof requests;
   selectedOrderId: string;
@@ -144,6 +144,7 @@ export async function saveMandate(edits: MandateEdits) {
   const grant: MandateGrant = {
     ...demoGrant,
     ...edits,
+    allowed_routes: bankDemo ? [await bank.route()] : demoGrant.allowed_routes,
     mandate_id: replacement ? `mandate-${crypto.randomUUID()}` : before.mandate_id,
     version: replacement || (bankDemo && !state.grantSaved) ? 1 : before.version + 1,
   };
@@ -368,7 +369,7 @@ export async function refreshBankOrder(id: string, reconcile = true) {
     }));
   }
   if (reconcile && decision.status === "paid") {
-    const payment = await paymentsApi.getOrder(id);
+    const payment = await paymentsApi.getOrder(id, decision.route);
     if (payment.status === "refund_pending") {
       updateOrder(id, order => ({ ...order, state: "refund_initiated" }));
     }

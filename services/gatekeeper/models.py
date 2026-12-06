@@ -166,7 +166,7 @@ class CheckoutResult(StrictModel):
     order_id: str
     authorization_id: str
     status: OrderStatus
-    provider: Literal["flitt", "stripe"]
+    provider: Route
     provider_reference: str
     checkout_url: str
 

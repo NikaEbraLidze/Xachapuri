@@ -67,7 +67,7 @@ export function CheckoutSuccess() {
     let cancelled = false;
     setRemote({ state: "loading" });
     paymentsApi
-      .getOrder(orderId)
+      .getOrder(orderId, localOrder?.intent.route ?? providerParam ?? undefined)
       .then((data) => {
         if (!cancelled) setRemote({ state: "ok", data });
         if (bankDemo) void refreshBankOrder(orderId).catch(() => undefined);
@@ -82,7 +82,7 @@ export function CheckoutSuccess() {
     return () => {
       cancelled = true;
     };
-  }, [orderId, refreshVersion]);
+  }, [orderId, refreshVersion, localOrder?.intent.route, providerParam]);
 
   const reconciled = remote.state === "ok" ? remote.data : undefined;
   const copy = reconciled ? STATUS_COPY[reconciled.status] : undefined;
@@ -168,6 +168,7 @@ export function CheckoutSuccess() {
           )}
 
           <p className="mt-4 text-base text-tbc-400 font-medium max-w-md">
+            {route === "solana_devnet" && <span className="block">Devnet test SPL tokens · GEL amount is a catalog equivalent.</span>}
             {remote.state === "ok"
               ? t("successVerified")
               : remote.state === "loading"
@@ -244,7 +245,7 @@ export function CheckoutSuccess() {
           </button>
         </div>
       </section>
-      {remote.state === "ok" && remote.data.status === "paid" && invoiceToken && (
+      {route !== "solana_devnet" && remote.state === "ok" && remote.data.status === "paid" && invoiceToken && (
         <InvoiceEvidencePanel order={remote.data} token={invoiceToken} />
       )}
     </main>

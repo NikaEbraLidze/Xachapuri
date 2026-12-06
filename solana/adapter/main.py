@@ -1,11 +1,13 @@
 import asyncio
+import hmac
 import json
 import shlex
+import shutil
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 
 from .config import settings
 from .models import (
@@ -26,14 +28,44 @@ app = FastAPI(
 
 async def _run_cli(args: list[str]) -> dict[str, Any]:
     cmd = [*shlex.split(settings.solana_runner_cmd), *args]
-    proc = await asyncio.create_subprocess_exec(
-        *cmd,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    stdout, stderr = await proc.communicate()
+    if not cmd or shutil.which(cmd[0]) is None:
+        raise HTTPException(
+            503, "Solana runner is unavailable; install Node and Solana dependencies"
+        )
+    cmd[0] = shutil.which(cmd[0]) or cmd[0]
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+    except OSError as exc:
+        raise HTTPException(503, "Solana runner could not start") from exc
+    try:
+        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=75)
+    except TimeoutError as exc:
+        proc.kill()
+        await proc.communicate()
+        raise HTTPException(
+            504, "Solana outcome is uncertain; reconcile the original order"
+        ) from exc
     if proc.returncode != 0:
-        detail = stderr.decode("utf-8", errors="replace").strip() or "Solana CLI failed"
+        raw = stderr.decode("utf-8", errors="replace")
+        reason = next(
+            (
+                r
+                for r in [
+                    "MandateRevoked",
+                    "MandateExpired",
+                    "OrderOverLimit",
+                    "DailyLimitExceeded",
+                    "InsufficientVaultBalance",
+                ]
+                if r in raw
+            ),
+            None,
+        )
+        detail = reason or "Solana runner refused or could not confirm the operation"
         raise HTTPException(status_code=400, detail=detail)
     try:
         return json.loads(stdout.decode("utf-8"))
@@ -67,7 +99,7 @@ async def get_mandate_status(mandate_pda: str) -> MandateStatusResponse:
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail="Mandate RPC lookup failed") from exc
     return MandateStatusResponse(**data)
 
 
@@ -86,7 +118,7 @@ async def verify_receipt(
             settings.solana_rpc_url, signature, merchant, mint, amount_minor
         )
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail="Receipt RPC lookup failed") from exc
 
     return ReceiptVerificationResponse(
         signature=signature,
@@ -100,7 +132,11 @@ async def verify_receipt(
 
 
 @app.post("/v1/solana/payments/execute", response_model=SolanaReceipt)
-async def execute_payment(request: SolanaPaymentRequest) -> SolanaReceipt:
+async def execute_payment(
+    request: SolanaPaymentRequest,
+    admin_token: str | None = Header(default=None, alias="X-Solana-Admin-Token"),
+) -> SolanaReceipt:
+    _require_admin(admin_token)
     cli_args = [
         "execute-payment",
         "--mandate-id",
@@ -151,10 +187,25 @@ async def execute_payment(request: SolanaPaymentRequest) -> SolanaReceipt:
     "/v1/solana/mandates/{mandate_id}/revoke",
     response_model=RevokeMandateResponse,
 )
-async def revoke_mandate(mandate_id: str) -> RevokeMandateResponse:
+async def revoke_mandate(
+    mandate_id: str,
+    admin_token: str | None = Header(default=None, alias="X-Solana-Admin-Token"),
+) -> RevokeMandateResponse:
+    _require_admin(admin_token)
     tx_info = await _run_cli(["revoke-mandate", "--mandate-id", mandate_id])
     return RevokeMandateResponse(
         mandate_id=mandate_id,
         mandate_pda=tx_info["mandate_pda"],
         signature=tx_info["signature"],
     )
+
+
+def _require_admin(token: str | None):
+    expected = settings.solana_admin_token
+    if expected is None or not token or not hmac.compare_digest(token, expected.get_secret_value()):
+        raise HTTPException(403, "Direct Solana operations require the administrator token")
+
+
+from .checkout import install_checkout_routes  # noqa: E402
+
+install_checkout_routes(app, settings, _run_cli)
