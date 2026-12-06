@@ -91,13 +91,29 @@ export function selectOrder(order_id: string) {
   set({ ...state, selectedOrderId: order_id });
 }
 
+export function registerLadderMandate(grant: MandateGrant) {
+  set({ ...state, mandate: grant, grantSaved: true });
+}
+
+export function registerLadderOrder(grant: MandateGrant, intent: Order["intent"], decision: BankDecision) {
+  if (state.orders.some(order => order.order_id === intent.order_id)) return;
+  const request_id = `request-${intent.order_id}`;
+  const request = { request_id, text_en: `Buy exactly ${intent.items[0].name}, delivered tomorrow`,
+    text_ka: intent.items[0].name, cap_minor: grant.max_order_minor, currency: "GEL" as const,
+    created_at: new Date().toISOString() };
+  const order: Order = { order_id: intent.order_id, request_id, mandate: grant, intent,
+    state: "authorized", audit: [stamp("customer", "request_created", request.text_en, request.text_ka)] };
+  set({ ...state, orders: [...state.orders, order], requests: [...state.requests, request], selectedOrderId: intent.order_id });
+  applyBankDecision(intent.order_id, decision);
+}
+
 export function canReview(order: Order, mandate: Mandate) {
   return order.state === "awaiting_review" && order.decision?.outcome === "review" &&
     isCurrentMandate(order, mandate);
 }
 
 export function canCheckout(order: Order, mandate: Mandate) {
-  return order.state === "authorized" && order.decision?.outcome !== "block" &&
+  return (order.state === "authorized" || (!bankDemo && order.state === "offline_test_authorized")) && order.decision?.outcome !== "block" &&
     isCurrentMandate(order, mandate) &&
     (!order.bank || (!!order.bank.authorizationExpiresAt &&
       Date.parse(order.bank.authorizationExpiresAt) > Date.now()));
@@ -132,7 +148,7 @@ export async function saveMandate(edits: MandateEdits) {
 function retireOpenOrders(mandate: Mandate, next: "revoked" | "superseded"): Order[] {
   return state.orders.map((order) =>
     order.mandate.mandate_id === mandate.mandate_id &&
-    ["quoted", "awaiting_review", "authorized"].includes(order.state)
+    ["quoted", "awaiting_review", "authorized", "offline_test_authorized"].includes(order.state)
       ? {
           ...order,
           state: next,
@@ -211,7 +227,7 @@ export async function submitRequest(text: string, revised: boolean): Promise<{ o
     state: "quoted",
     audit: [
       stamp("customer", "request_created", text, text),
-      stamp("system", revised ? "quote_changed" : "quote_received", "Quote from the demo catalog", "შეთავაზება დემო კატალოგიდან"),
+      stamp("system", revised ? "quote_changed" : "quote_received", "Quote from the test catalog", "შეთავაზება სატესტო კატალოგიდან"),
     ],
   };
   set({ ...state, requests: [...state.requests, request], orders: [...state.orders, order], selectedOrderId: order.order_id });
@@ -256,8 +272,8 @@ export async function evaluateNewOrder(order: Order) {
     outcome,
     reasons: outcome === "review" ? ["order_over_limit"] : reasons,
   });
-  // This authority belongs only to the offline receipt simulator.
-  if (outcome === "allow") updateOrder(order.order_id, o => ({ ...o, state: "authorized" }));
+  // This authorization exists only inside the offline test replay.
+  if (outcome === "allow") updateOrder(order.order_id, o => ({ ...o, state: "offline_test_authorized" }));
 }
 
 function applyBankDecision(id: string, decision: BankDecision) {
@@ -302,7 +318,7 @@ export function getPendingCheckoutOrder() {
 export function checkoutAttempted(order: Order) {
   return order.bank
     ? order.audit.some(event => event.source === "veriguard" && event.event === "authorization_consumed")
-    : Boolean(order.receipt);
+    : bankDemo && Boolean(order.receipt);
 }
 
 export async function startBankCheckout(order: Order) {
@@ -353,11 +369,11 @@ export function approveReview(order_id: string) {
   if (bankDemo || !order || !canReview(order, state.mandate)) return;
   updateOrder(order_id, (o) => ({
     ...o,
-    state: "authorized" as OrderState,
+    state: "offline_test_authorized" as OrderState,
     audit: [
       ...o.audit,
       stamp("customer", "review_approved", "Customer signed revised terms", "მომხმარებელმა ხელი მოაწერა განახლებულ პირობებს"),
-      stamp("payment", "payment_authorized", "New authorization bound", "შეთავაზებას მიება ახალი ავტორიზაცია"),
+      stamp("system", "offline_test_authorized", "Offline test authorization bound; no provider authorization was requested", "მიება ოფლაინ სატესტო ავტორიზაცია; პროვაიდერს ავტორიზაცია არ უთხოვია"),
     ],
   }));
 }
@@ -392,19 +408,19 @@ export function completePayment(order_id: string) {
   if (bankDemo || !order || !canCheckout(order, state.mandate)) return;
   updateOrder(order_id, (o) => ({
     ...o,
-    state: "paid" as OrderState,
+    state: "offline_test_recorded" as OrderState,
     receipt: {
       order_id: o.order_id,
       route: o.intent.route,
-      provider_reference: `FLITT-SBX-${o.order_id.slice(-4).toUpperCase()}`,
+      provider_reference: `OFFLINE-TEST-${o.order_id.slice(-4).toUpperCase()}`,
       amount_minor: o.intent.total_minor,
       currency: o.intent.currency,
-      status: "paid",
+      status: "test_recorded",
       recorded_at: new Date().toISOString(),
     },
     audit: [
       ...o.audit,
-      stamp("payment", "payment_completed", "Flitt sandbox receipt recorded", "დაფიქსირდა Flitt-ის სატესტო ქვითარი"),
+      stamp("system", "offline_test_recorded", "Offline test receipt recorded; no provider call was made", "დაფიქსირდა ოფლაინ სატესტო ქვითარი; პროვაიდერთან მოთხოვნა არ გაგზავნილა"),
     ],
   }));
 }
@@ -430,19 +446,22 @@ export function logRecheck(order_id: string) {
     ...o,
     audit: [
       ...o.audit,
-      stamp("customer", "recheck_requested", "Re-check with VeriGuard", "ხელახლა შემოწმება VeriGuard-ით"),
+      bankDemo
+        ? stamp("customer", "recheck_requested", "Re-check with VeriGuard", "ხელახლა შემოწმება VeriGuard-ით")
+        : stamp("customer", "offline_recheck_requested", "Re-check the example policy locally; no VeriGuard request was sent", "მაგალითის პოლიტიკა ლოკალურად გადამოწმდა; VeriGuard-ს მოთხოვნა არ გაეგზავნა"),
     ],
   }));
 }
 
 export function initiateRefund(order_id: string) {
-  if (bankDemo || state.orders.find(o => o.order_id === order_id)?.state !== "paid") return;
+  if (bankDemo || state.orders.find(o => o.order_id === order_id)?.state !== "offline_test_recorded") return;
   updateOrder(order_id, (o) => ({
     ...o,
-    state: "refund_initiated" as OrderState,
+    state: "offline_test_refund_recorded" as OrderState,
+    receipt: o.receipt && { ...o.receipt, status: "test_refund_recorded" },
     audit: [
       ...o.audit,
-      stamp("customer", "refund_requested", "Refund requested via original route", "თანხის დაბრუნება მოთხოვნილია თავდაპირველი გადახდის არხით"),
+      stamp("system", "offline_test_refund_recorded", "Offline test refund recorded; no provider call was made", "დაფიქსირდა ოფლაინ სატესტო დაბრუნება; პროვაიდერთან მოთხოვნა არ გაგზავნილა"),
     ],
   }));
 }
@@ -536,7 +555,7 @@ export function applyLiveDecision(
   updateOrder(order_id, (o) => !["quoted", "awaiting_review", "authorized", "blocked"].includes(o.state) ? o : ({
     ...o,
     state: decision.outcome === "block" ? "blocked"
-      : decision.outcome === "review" ? "awaiting_review" : o.state === "authorized" ? "authorized" : "quoted",
+      : decision.outcome === "review" ? "awaiting_review" : o.state === "offline_test_authorized" ? "offline_test_authorized" : o.state === "authorized" ? "authorized" : "quoted",
     decision: {
       outcome: decision.outcome,
       reason_codes: decision.reasons,
@@ -545,8 +564,8 @@ export function applyLiveDecision(
     audit: [
       ...o.audit,
       stamp(
-        "veriguard",
-        `live_decision_${decision.outcome}`,
+        bankDemo ? "veriguard" : "system",
+        bankDemo ? `live_decision_${decision.outcome}` : `offline_decision_${decision.outcome}`,
         decision.reasons.length
           ? decision.reasons.join(", ")
           : "no reason codes",

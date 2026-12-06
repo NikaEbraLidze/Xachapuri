@@ -10,7 +10,7 @@ from typing import Any, Protocol
 
 import httpx
 
-from services.merchant.models import CatalogOffer
+from services.merchant.models import CatalogOffer, MerchantProfile
 
 from .models import QuarantinedOffer, ScreenedOffer, ScreeningVerdict
 
@@ -301,6 +301,28 @@ class HttpVeriGuardInputScreen:
                 exc,
             )
             return await self._fallback.screen_offer(offer)
+
+
+async def screen_merchant_profile(profile: MerchantProfile, screener: InputScreen):
+    # Reuse the existing per-offer screen contract; do not add an unscreened text route.
+    record = CatalogOffer(
+        merchant_id=profile.merchant_id,
+        merchant_name=profile.merchant_name,
+        sku="merchant-profile-screen",
+        name=profile.merchant_name,
+        category="merchant_profile",
+        vat_registered=profile.vat_registered,
+        attributes=profile.model_dump(mode="json"),
+        stock_qty=0,
+        in_stock=False,
+        unit_price_minor=0,
+        delivery_minor=profile.default_delivery_minor,
+        total_minor=profile.default_delivery_minor,
+        supported_routes=profile.supported_routes,
+        source=profile.source,
+        untrusted_content={"raw_description": ""},
+    )
+    return await screener.screen_offer(record)
 
 
 async def screen_offers(

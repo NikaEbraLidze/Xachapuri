@@ -4,6 +4,7 @@ import httpx
 import stripe
 
 from .config import PaymentSettings
+from .invoice_evidence import create_invoice_upload_token
 from .models import AuthorizedOrder, CheckoutLink, ProviderPaymentStatus
 from .signatures import flitt_signature, verify_flitt_signature
 
@@ -20,6 +21,7 @@ class FlittProvider:
         if order.route != "flitt":
             raise ValueError("Order route does not match Flitt adapter")
         order.validate_total()
+        invoice_token = _invoice_token(self.settings, order)
         parameters: dict[str, object] = {
             "version": "1.0.1",
             "order_id": order.order_id,
@@ -28,7 +30,9 @@ class FlittProvider:
             "amount": order.total_minor,
             "currency": order.currency,
             "delayed": "Y",
-            "response_url": _order_return_url(self.settings.checkout_success_url, order),
+            "response_url": _order_return_url(
+                self.settings.checkout_success_url, order, invoice_token=invoice_token
+            ),
             "merchant_data": order.authorization_id,
         }
         if self.settings.payment_public_base_url:
@@ -144,6 +148,35 @@ class StripeProvider:
         if secret is None:
             raise PaymentProviderError("Stripe test secret is not configured")
         api_key = secret.get_secret_value()
+        invoice_token = _invoice_token(self.settings, order)
+        if self.settings.stripe_test_autopay_enabled:
+            if not api_key.startswith("sk_test_"):
+                raise PaymentProviderError("Automatic payment requires a Stripe test key")
+            intent = await stripe.PaymentIntent.create_async(
+                amount=order.total_minor,
+                currency=order.currency.lower(),
+                payment_method="pm_card_visa",
+                payment_method_types=["card"],
+                confirm=True,
+                off_session=True,
+                metadata={
+                    "order_id": order.order_id,
+                    "authorization_id": order.authorization_id,
+                    "quote_id": order.quote_id,
+                },
+                idempotency_key=f"gaia-autopay-{order.order_id}",
+                api_key=api_key,
+            )
+            if intent.get("livemode") is not False:
+                raise PaymentProviderError("Expected a sandbox PaymentIntent")
+            return CheckoutLink(
+                order_id=order.order_id,
+                provider="stripe",
+                provider_reference=intent.id,
+                checkout_url=_order_return_url(
+                    self.settings.checkout_success_url, order, invoice_token=invoice_token
+                ),
+            )
         line_items = [
             {
                 "price_data": {
@@ -169,8 +202,12 @@ class StripeProvider:
         session = await stripe.checkout.Session.create_async(
             mode="payment",
             line_items=line_items,
-            success_url=_order_return_url(self.settings.checkout_success_url, order),
-            cancel_url=_order_return_url(self.settings.checkout_cancel_url, order),
+            success_url=_order_return_url(
+                self.settings.checkout_success_url, order, invoice_token=invoice_token
+            ),
+            cancel_url=_order_return_url(
+                self.settings.checkout_cancel_url, order, invoice_token=invoice_token
+            ),
             client_reference_id=order.order_id,
             metadata={
                 "order_id": order.order_id,
@@ -195,6 +232,42 @@ class StripeProvider:
         secret = self._api_key()
         if not provider_reference:
             raise PaymentProviderError("Stripe checkout reference is not available yet")
+        if provider_reference.startswith("pi_"):
+            intent = await stripe.PaymentIntent.retrieve_async(provider_reference, api_key=secret)
+            if (
+                intent.get("livemode") is not False
+                or intent.get("metadata", {}).get("order_id") != order.order_id
+                or intent.get("metadata", {}).get("authorization_id") != order.authorization_id
+            ):
+                raise PaymentProviderError("Stripe PaymentIntent does not match the sandbox order")
+            status = {
+                "succeeded": "paid",
+                "canceled": "declined",
+                "requires_payment_method": "declined",
+            }.get(intent.get("status"), "pending")
+            if status == "paid":
+                refunds = await stripe.Refund.list_async(
+                    payment_intent=provider_reference, limit=100, api_key=secret
+                )
+                if (
+                    sum(
+                        int(r.get("amount") or 0)
+                        for r in refunds.data
+                        if r.get("status") == "succeeded"
+                    )
+                    >= order.total_minor
+                ):
+                    status = "refunded"
+            return ProviderPaymentStatus(
+                order_id=order.order_id,
+                provider="stripe",
+                provider_reference=provider_reference,
+                status=status,
+                amount_minor=int(
+                    intent.get("amount_received") if status == "paid" else intent.get("amount") or 0
+                ),
+                currency=str(intent.get("currency", "")).upper(),
+            )
         session = await stripe.checkout.Session.retrieve_async(
             provider_reference,
             api_key=secret,
@@ -244,6 +317,17 @@ class StripeProvider:
     ) -> bool:
         if not provider_reference:
             raise PaymentProviderError("Stripe checkout reference is not available for refund")
+        if provider_reference.startswith("pi_"):
+            await self.get_status(order, provider_reference=provider_reference)
+            refund = await stripe.Refund.create_async(
+                payment_intent=provider_reference,
+                amount=order.total_minor,
+                reason="requested_by_customer",
+                metadata={"gaia_order_id": order.order_id, "reason": reason[:400]},
+                idempotency_key=f"gaia-refund-{refund_id}",
+                api_key=self._api_key(),
+            )
+            return refund.get("status") == "succeeded"
         session = await stripe.checkout.Session.retrieve_async(
             provider_reference,
             api_key=self._api_key(),
@@ -268,7 +352,19 @@ class StripeProvider:
         return self.settings.stripe_secret_key.get_secret_value()
 
 
-def _order_return_url(url: str, order: AuthorizedOrder) -> str:
+def _invoice_token(settings: PaymentSettings, order: AuthorizedOrder) -> str | None:
+    secret = settings.gaia_authorization_secret
+    if secret is None:
+        return None
+    return create_invoice_upload_token(order, secret=secret.get_secret_value())
+
+
+def _order_return_url(
+    url: str,
+    order: AuthorizedOrder,
+    *,
+    invoice_token: str | None = None,
+) -> str:
     """Bind provider redirects to the order without changing other URL parameters.
 
     Keep existing query strings byte-for-byte so provider placeholders such as
@@ -280,6 +376,8 @@ def _order_return_url(url: str, order: AuthorizedOrder) -> str:
         "provider": order.route,
         "amount_minor": str(order.total_minor),
     }
+    if invoice_token:
+        context["invoice_token"] = invoice_token
     kept = [
         segment
         for segment in parts.query.split("&")

@@ -4,6 +4,7 @@ import { restoreMandate, revokeMandate, saveMandate, useWallet } from "../store"
 import { formatMinor, parseGel } from "../money";
 import { IconMandate, IconRevoke } from "../components/Icons";
 import { bankDemo, demoGrant } from "../bank";
+import { merchantDisplayName } from "../displayNames";
 
 export function MandateView() {
   const { t } = useLanguage();
@@ -128,7 +129,7 @@ export function MandateView() {
         <Field label={t("currency")} value={mandate.currency} />
         <Field
           label={t("allowedMerchants")}
-          value={mandate.allowed_merchants.join(", ")}
+          value={mandate.allowed_merchants.map(merchantDisplayName).join(", ")}
         />
         <Field
           label={t("allowedSkus")}

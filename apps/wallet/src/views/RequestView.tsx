@@ -57,7 +57,7 @@ export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
       <h2 className="flex items-center gap-2 text-xl font-extrabold">
         <IconRequest width={20} height={20} /> {t("newRequest")}
       </h2>
-      <p className="mt-2 text-sm text-tbc-400">{t(bankDemo ? "liveAgentNotice" : "demoCatalogNotice")}</p>
+      <p className="mt-2 text-sm text-tbc-400">{t(bankDemo ? "bankTestModeNotice" : "replayModeNotice")}</p>
       <form onSubmit={submit} className="mt-5 space-y-4">
         <div>
           <label htmlFor="request-brief" className="label">{t("customerRequest")}</label>

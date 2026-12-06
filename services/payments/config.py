@@ -15,8 +15,12 @@ class PaymentSettings(BaseSettings):
     flitt_api_base_url: str = "https://pay.flitt.com"
     stripe_secret_key: SecretStr | None = None
     stripe_webhook_secret: SecretStr | None = None
+    stripe_test_autopay_enabled: bool = False
     gaia_authorization_secret: SecretStr | None = None
     gaia_refund_secret: SecretStr | None = None
+    rs_ge_service_url: str = "https://services.rs.ge/taxservice/taxpayerservice.asmx"
+    rs_ge_username: SecretStr | None = None
+    rs_ge_password: SecretStr | None = None
     gaia_database_path: str = ".data/gaia.sqlite3"
     payment_public_base_url: str | None = None
     checkout_success_url: str = "http://localhost:5173/checkout/success"
@@ -24,6 +28,8 @@ class PaymentSettings(BaseSettings):
 
     @model_validator(mode="after")
     def require_sandbox_profile(self) -> "PaymentSettings":
+        if self.stripe_test_autopay_enabled and self.payment_provider != "stripe":
+            raise ValueError("STRIPE_TEST_AUTOPAY_ENABLED requires PAYMENT_PROVIDER=stripe")
         if self.mandate_backend == "solana_devnet" or self.payment_provider == "solana_devnet":
             raise ValueError("Solana checkout is handled by Ibrahim's Devnet adapter")
         if self.payment_provider == "stripe":

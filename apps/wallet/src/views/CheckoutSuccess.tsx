@@ -3,9 +3,11 @@ import { paymentStatusLabel } from "../statusLabels";
 import { useEffect, useState } from "react";
 import { getPendingCheckoutOrder, refreshBankOrder, selectOrder, useWallet } from "../store";
 import { bankDemo } from "../bank";
+import { merchantDisplayName } from "../displayNames";
 import { formatMinor } from "../money";
 import { IconArrowLeft, IconCheck, IconReceipt, IconX } from "../components/Icons";
 import { RoutePill } from "../components/Badge";
+import { InvoiceEvidencePanel } from "../components/InvoiceEvidencePanel";
 import { navigate, useQuery } from "../router";
 import { ApiError } from "../api";
 import {
@@ -40,6 +42,10 @@ export function CheckoutSuccess() {
   const providerParam = query.get("provider");
   const referenceParam = query.get("reference");
   const amountMinorParam = query.get("amount_minor");
+  const queryInvoiceToken = query.get("invoice_token");
+  const invoiceToken = queryInvoiceToken ?? (orderId
+    ? window.sessionStorage.getItem(`gaia_invoice_token:${orderId}`)
+    : null);
 
   const localOrder = orderId
     ? orders.find((o) => o.order_id === orderId)
@@ -48,7 +54,15 @@ export function CheckoutSuccess() {
   const [remote, setRemote] = useState<RemoteState>({ state: "idle" });
 
   useEffect(() => {
-    if (!orderId) return;
+    if (!queryInvoiceToken || !orderId) return;
+    window.sessionStorage.setItem(`gaia_invoice_token:${orderId}`, queryInvoiceToken);
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete("invoice_token");
+    window.history.replaceState(window.history.state, "", cleanUrl);
+  }, [orderId, queryInvoiceToken]);
+
+  useEffect(() => {
+    if (!orderId || !bankDemo) return;
     let cancelled = false;
     setRemote({ state: "loading" });
     paymentsApi
@@ -94,7 +108,7 @@ export function CheckoutSuccess() {
   }
 
   const simulated = !bankDemo && localOrder?.receipt;
-  const tone = copy?.tone ?? (simulated ? "ok" : "wait");
+  const tone = copy?.tone ?? "wait";
   const StatusIcon = tone === "ok" ? IconCheck : tone === "fail" ? IconX : IconReceipt;
   const iconBg =
     tone === "ok"
@@ -148,7 +162,7 @@ export function CheckoutSuccess() {
               <div className="text-3xl sm:text-4xl font-extrabold text-tbc-500 tabular tracking-tight whitespace-nowrap">
                 {formatMinor(amountMinor)}
               </div>
-              <RoutePill route={route} />
+              <RoutePill route={route} offline={!bankDemo} />
             </div>
           )}
 
@@ -157,6 +171,8 @@ export function CheckoutSuccess() {
               ? t("successVerified")
               : remote.state === "loading"
               ? t("successLoading")
+              : simulated
+              ? t("offlineReceiptHelp")
               : remote.state === "error"
               ? t("successUnreachable")
               : t("unverifiedCheckoutHelp")}
@@ -165,12 +181,12 @@ export function CheckoutSuccess() {
 
         <dl className="relative mt-8 grid gap-3 sm:grid-cols-2">
           {orderId && <Field label={t("orderId")} value={orderId} mono />}
-          {(reconciled?.order.merchant_id ?? localOrder?.intent.merchant_id) && (
+          {(reconciled?.order.merchant_id ?? localOrder?.agent_run?.selected_offer?.merchant_name ?? localOrder?.intent.merchant_id) && (
             <Field
               label={t("merchant")}
               value={
-                (reconciled?.order.merchant_id ??
-                  localOrder?.intent.merchant_id) as string
+                (localOrder?.agent_run?.selected_offer?.merchant_name ??
+                  merchantDisplayName(reconciled?.order.merchant_id ?? localOrder?.intent.merchant_id ?? "")) as string
               }
             />
           )}
@@ -221,6 +237,9 @@ export function CheckoutSuccess() {
           </button>
         </div>
       </section>
+      {remote.state === "ok" && remote.data.status === "paid" && invoiceToken && (
+        <InvoiceEvidencePanel order={remote.data} token={invoiceToken} />
+      )}
     </main>
   );
 }

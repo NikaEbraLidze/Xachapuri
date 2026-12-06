@@ -52,8 +52,10 @@ export function TimelineView() {
 
   const total = order.intent.total_minor;
   const canPay = canCheckout(order, mandate);
-  const canRefund = order.state === "paid";
-  const canReconcile = bankDemo ? Boolean(order.bank) : order.intent.route !== "solana_devnet";
+  const canRefund = bankDemo
+    ? order.state === "paid"
+    : order.state === "offline_test_recorded";
+  const canReconcile = bankDemo && Boolean(order.bank);
 
   async function reconcile() {
     if (!order) return;
@@ -111,7 +113,7 @@ export function TimelineView() {
             {formatMinor(total)}
           </div>
           <div className="mt-2 flex justify-end">
-            <RoutePill route={order.intent.route} />
+            <RoutePill route={order.intent.route} offline={!bankDemo} />
           </div>
         </div>
       </div>
@@ -162,7 +164,7 @@ export function TimelineView() {
           disabled={!canRefund}
           onClick={() => initiateRefund(order.order_id)}
         >
-          {t("requestRefund")}
+          {t(bankDemo ? "requestRefund" : "offlineRefund")}
         </button>
         </>}
         <button
@@ -171,7 +173,7 @@ export function TimelineView() {
           title={
             canReconcile
               ? t("refreshOrderHint")
-              : t("refreshSolanaHint")
+              : t(bankDemo ? "refreshSolanaHint" : "offlineReplayNoReconcile")
           }
           onClick={reconcile}
         >
@@ -220,16 +222,16 @@ export function TimelineView() {
       </ol>
 
       {order.receipt && (
-        <div className="mt-8 rounded-2xl border border-emerald-300 bg-emerald-50 p-5">
+        <div className={`mt-8 rounded-2xl border p-5 ${order.receipt.status.startsWith("test_") ? "border-tbc-200 bg-tbc-50" : "border-emerald-300 bg-emerald-50"}`}>
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-            <div className="label !text-emerald-700">{t("receipt")}</div>
+            <span className={`w-2 h-2 rounded-full ${order.receipt.status.startsWith("test_") ? "bg-tbc-400" : "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"}`} />
+            <div className={`label ${order.receipt.status.startsWith("test_") ? "!text-tbc-500" : "!text-emerald-700"}`}>{t(order.receipt.status === "test_refund_recorded" ? "offlineTestRefundRecord" : order.receipt.status === "test_recorded" ? "offlineTestRecord" : "receipt")}</div>
           </div>
-          <div className="mt-1.5 text-lg text-emerald-800 font-extrabold tabular whitespace-nowrap">
+          <div className={`mt-1.5 text-lg font-extrabold tabular whitespace-nowrap ${order.receipt.status.startsWith("test_") ? "text-tbc-500" : "text-emerald-800"}`}>
             {formatMinor(order.receipt.amount_minor, order.receipt.currency)}{" "}
-            {t("via")}{" "}{order.receipt.route}
+            {t("via")}{" "}{order.receipt.status.startsWith("test_") ? t("offlineRoute") : order.receipt.route}
           </div>
-          <div className="mono mt-1 !text-emerald-700">
+          <div className={`mono mt-1 ${order.receipt.status.startsWith("test_") ? "!text-tbc-400" : "!text-emerald-700"}`}>
             {t("reference")}={order.receipt.provider_reference} · {t("recordedAt")}=
             {order.receipt.recorded_at}
           </div>
