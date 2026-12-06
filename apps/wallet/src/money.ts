@@ -18,3 +18,10 @@ export function diffMinor(
   const percent = before === 0 ? 0 : (delta / before) * 100;
   return { delta, percent };
 }
+
+export function parseGel(value: string): number | undefined {
+  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(value.trim());
+  if (!match) return;
+  const minor = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  if (Number.isSafeInteger(minor) && minor > 0) return minor;
+}

@@ -1,9 +1,10 @@
 import { useLanguage, type MessageKey } from "../i18n";
 import { paymentStatusLabel } from "../statusLabels";
 import { useEffect, useState } from "react";
-import { selectOrder, useWallet } from "../store";
+import { getPendingCheckoutOrder, refreshBankOrder, selectOrder, useWallet } from "../store";
+import { bankDemo } from "../bank";
 import { formatMinor } from "../money";
-import { IconArrowLeft, IconCheck } from "../components/Icons";
+import { IconArrowLeft, IconCheck, IconReceipt, IconX } from "../components/Icons";
 import { RoutePill } from "../components/Badge";
 import { navigate, useQuery } from "../router";
 import { ApiError } from "../api";
@@ -35,7 +36,7 @@ export function CheckoutSuccess() {
   const query = useQuery();
   const orders = useWallet((s) => s.orders);
 
-  const orderId = query.get("order_id") ?? undefined;
+  const orderId = query.get("order_id") ?? getPendingCheckoutOrder();
   const providerParam = query.get("provider");
   const referenceParam = query.get("reference");
   const amountMinorParam = query.get("amount_minor");
@@ -54,6 +55,7 @@ export function CheckoutSuccess() {
       .getOrder(orderId)
       .then((data) => {
         if (!cancelled) setRemote({ state: "ok", data });
+        if (bankDemo) void refreshBankOrder(orderId).catch(() => undefined);
       })
       .catch((e) => {
         if (!cancelled) {
@@ -86,15 +88,14 @@ export function CheckoutSuccess() {
     referenceParam ??
     localOrder?.receipt?.provider_reference;
 
-  const itemName =
-    reconciled?.order.line_items[0]?.name ?? localOrder?.intent.items[0]?.name;
-
   function backToWallet() {
     if (localOrder) selectOrder(localOrder.order_id);
-    navigate("/");
+    navigate(localOrder ? "/?tab=timeline" : "/");
   }
 
-  const tone = copy?.tone ?? "ok";
+  const simulated = !bankDemo && localOrder?.receipt;
+  const tone = copy?.tone ?? (simulated ? "ok" : "wait");
+  const StatusIcon = tone === "ok" ? IconCheck : tone === "fail" ? IconX : IconReceipt;
   const iconBg =
     tone === "ok"
       ? "bg-emerald-500"
@@ -130,20 +131,16 @@ export function CheckoutSuccess() {
             className={`w-20 h-20 rounded-full text-white flex items-center justify-center ring-8 ${iconBg} ${iconRing} ${iconShadow}`}
             aria-hidden
           >
-            <IconCheck width={38} height={38} />
+            <StatusIcon width={38} height={38} />
           </div>
 
           <div className={`mt-6 label ${labelTone}`}>
             {remote.state === "loading"
               ? t("checkingPaymentService")
-              : t(copy?.title ?? "paymentComplete")}
+              : t(copy?.title ?? (simulated ? "simulatedReceipt" : "unverifiedCheckout"))}
           </div>
           <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold text-tbc-500 tracking-tight">
-            {copy
-              ? t(copy.title)
-              : itemName
-              ? t("itemPaid", { item: itemName })
-              : t("paymentComplete")}
+            {copy ? t(copy.title) : t(simulated ? "simulatedReceipt" : "unverifiedCheckout")}
           </h1>
 
           {amountMinor != null && (
@@ -162,7 +159,7 @@ export function CheckoutSuccess() {
               ? t("successLoading")
               : remote.state === "error"
               ? t("successUnreachable")
-              : t("successRecorded")}
+              : t("unverifiedCheckoutHelp")}
           </p>
         </div>
 

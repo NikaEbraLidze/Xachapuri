@@ -1,86 +1,52 @@
 # Mariam · Wallet experience
 
-Own the customer and reviewer experience. Replay sample order events in the UI while the services are being built. Show a customer request, mandate limits, a changed quote awaiting review, approval and rejection, revocation, order status, receipt, and audit timeline. Coordinate integration and demo preparation.
+The GAIA wallet collects a shopping request, lets a customer grant or revoke a spending mandate, and shows the order in Review, Timeline, and Bank Audit. The header switches between English and Georgian and remembers that preference in the browser.
 
-## Stack
+## Run the wallet
 
-Vite + React + TypeScript + Tailwind. White background, TBC blue primary (`tbc-600`), Solana purple accent (`solana-purple`) reserved for Solana-related states.
-
-## Run
-
-Requires Node 20+ (tested on 22).
+Use Node 20+ and run from the repository root.
 
 ```powershell
-cd apps\wallet
-npm install
-npm run dev
+npm.cmd --prefix apps/wallet ci
+npm.cmd --prefix apps/wallet run dev
 ```
 
-Open `http://localhost:5173`.
+Open http://localhost:5173. Replay mode starts with the sample SSD orders. It supports local request entry, mandate changes, review, revocation, simulated receipts, and a simulated refund request. The browser can also dry-run a VeriGuard decision when the service is available. A dry-run decision carries no payment authority.
 
-Use the header dropdown to switch between **English** and **ქართული**. The
-wallet remembers the language in the current browser.
+## Run the bank-managed sandbox
 
-Other scripts:
-- `npm run typecheck` — TypeScript project build with no emit.
-- `npm run build` — production bundle in `dist/`.
-- `npm run preview` — serve the production build locally.
+1. Set up the Python environment from the root lockfile with `uv sync --locked`. Follow the [VeriGuard setup](../../services/gatekeeper/README.md) and [payments setup](../../services/payments/README.md). Use a separate sandbox database, a shared local authorization secret, and Flitt’s published test credentials.
+2. Start VeriGuard on port 8000 and payments on port 8010. Configure the payment return URLs as `http://127.0.0.1:5174/checkout/success` and `http://127.0.0.1:5174/checkout/cancel` if using the command below. Open the wallet using the exact same host and port so it can recover the order from browser session storage.
+3. Start a separate Vite session for the bank-managed demo.
 
-## What the UI does today
+   ```powershell
+   $env:VITE_WALLET_BANK_DEMO = '1'
+   npm.cmd --prefix apps/wallet run dev -- --host 127.0.0.1 --port 5174
+   ```
 
-- Replays the two fixtures from `contracts/fixtures/` (`ssd-clean-order.json`, `ssd-changed-quote.json`) via a small in-memory store. No network calls.
-- **Request** — the Georgian + English customer brief with the 150 GEL cap.
-- **Mandate** — read-only fields with a revoke/restore action that stamps the audit log on non-final orders.
-- **Review** — side-by-side original vs. revised quote with `order_over_limit` reason code, approve or reject buttons. Reject makes zero payment calls.
-- **Timeline** — per-order audit, "Simulate Flitt receipt" to advance an authorized order to `paid`, and a refund action.
-- **Audit** — bank-reviewer table across all orders with payment-call count and blocked/rejected count.
+4. Open http://127.0.0.1:5174. The wallet uses the selected sandbox payment route reported by VeriGuard. Start with **Mandate** and save the grant before submitting a request.
 
-Amounts are rendered from integer tetri (`formatMinor` in `src/money.ts`).
+The request form stores the customer’s own wording and uses the selected sample SSD quote. The integrated branch contains no runnable shopping agent. The run uses a demo customer identity and local, unauthenticated services. Run the bank-managed demo on loopback with test credentials. VeriGuard creates, holds, and consumes payment authority. The wallet only opens the checkout URL it receives and reads verified provider status. The browser never receives the authorization or refund token.
 
-## Verify
+## Demo and verification checklist
 
-- `npm run typecheck` is clean.
-- `npm run build` produces `dist/` without errors.
-- Switch to **ქართული** and open each wallet tab. Reload to check that the
-  selection persists, then switch back to **English**.
-- In the dev server:
-  1. The request card shows the Georgian text and the 150 GEL cap.
-  2. Selecting `order-demo-002` (the changed-quote fixture) and opening **Review** shows the amber warning, 130 → 160 GEL diff, and `order_over_limit` reason code.
-  3. Rejecting leaves "Payment calls recorded = 0" in the **Audit** tab.
-  4. Selecting `order-demo-001` and simulating the Flitt receipt in **Timeline** adds a receipt card and increments the audit count to 1.
-  5. Revoking the mandate (top right of **Mandate**) appends a `mandate_revoked` audit entry on the non-final order.
-
-## Gatekeeper API integration
-
-The wallet talks to Beka's gatekeeper via a Vite dev proxy — the browser calls `/api/*` and Vite forwards to `http://127.0.0.1:8000`. Start the gatekeeper in another terminal from the repo root:
-
-```powershell
-uv run uvicorn services.gatekeeper.main:app --reload
-```
-
-Wired today:
-- **Header gatekeeper chip** — polls `GET /health` + `GET /v1/profile` every 5s. Shows `gatekeeper · bank_managed · flitt` when up, `offline` (with error in tooltip) when down.
-- **Review panel → "Re-check with VeriGuard"** button — POSTs the current `{mandate, intent}` to `/v1/evaluations` and overwrites the local decision with the real outcome + reason codes, and appends a `live_decision_<outcome>` audit entry.
-
-Both calls use the typed client in [src/api.ts](src/api.ts). The hook [src/useGatekeeper.ts](src/useGatekeeper.ts) handles the polling and offline state. The store action `applyLiveDecision` records the result.
-
-For a built deploy, set `VITE_API_BASE` (e.g. `https://gatekeeper.example/`) and `/api` is bypassed.
-
-## Integration seams
-
-This UI consumes four shapes. It will swap the fixture loader for real sources as teammates ship:
-
-| Shape | Source today | Source once wired |
+| Step | What to show | Expected evidence |
 |---|---|---|
-| `Mandate` | `contracts/fixtures/ssd-*.json` | Bank-managed mandate backend (Beka) and Solana program (Ibrahim). |
-| `PurchaseIntent` / quote changes | Same fixtures | Shopping agent output (Nika) via gatekeeper envelope. |
-| `Decision` | Hand-authored in `src/fixtures.ts`, replaceable via "Re-check with VeriGuard" | Gatekeeper `POST /v1/evaluations` response (Beka). |
-| `Receipt` | Synthesized in `src/store.ts` on "Simulate Flitt receipt" | Payment adapter callbacks (Rohan). |
+| 1. Grant a mandate | Save a 150 GEL cap, the sample merchant and SKU, daily limits, and a future expiry. Change a limit and save again. | VeriGuard stores the grant and increments the version. Older open orders can no longer advance under that version. |
+| 2. Submit a Georgian request | Switch the header to **ქართული**, use the sample brief, and select the original quote. | The exact text is visible on the order and in the timeline. Review shows the merchant, item, 135 GEL delivered total, and VeriGuard decision. |
+| 3. Review a changed quote | Submit a new request with the 160 GEL revised quote. Reject it, then repeat with another order and approve it. | The reviewer sees both prices and `order_over_limit`. Rejection has no checkout attempt. Approval applies to the reviewed quote digest. |
+| 4. Verify a hard block | Save a mandate that excludes the fixture merchant, then submit again. | The decision shows `merchant_not_allowed`. Approval and checkout are unavailable. The audit contains no checkout attempt for the order. |
+| 5. Follow a receipt | Restore the fixture merchant in a new mandate version. Open the authorized order’s sandbox checkout from **Timeline** and use the provider's published test card. | The wallet reports paid only after a provider-backed status lookup. The timeline shows the request, quote, authorization, amount, and provider reference. The cancel return also shows paid if the provider confirms it. |
+| 6. Follow a refund | Have the payments reviewer issue a sandbox refund through the protected service operation. Click **Refresh from payments** in the wallet. | The same order shows refund pending or refunded based on provider status. The original payment route and provider reference stay visible. |
+| 7. Revoke and review the audit | Revoke an active mandate with an open order, then open the order from **Audit**. | VeriGuard records revocation and prevents a new checkout. The audit row shows the item, merchant, total, reason, outcome, and receipt reference when available. |
 
-The TypeScript mirror of the shared schema lives in `src/types.ts`. Keep it aligned with `contracts/purchase-intent.schema.json` on every schema change.
+Use the [Flitt sandbox documentation](https://docs.flitt.com/api/testing/) for the provider checkout. When issuing a Flitt refund, use a refund ID of at most 50 characters and reuse it on retries. [Flitt reversal parameters](https://docs.flitt.com/api/reversal-parameters/)
 
-## Not yet done
+The wallet demo run verified a 135 GEL Flitt test payment and full refund under reference `1035978563`. The browser returned to the wallet manually and the wallet verified the status through the payments service. The hosted provider redirect and server callback remain separate verification steps. Stripe test checkout and Devnet remain separate team verification tracks. The wallet can show Solana adapter and mandate-read status when the adapter is available.
 
-- No real event feed — the store is in-memory and resets on reload.
-- No Solana mandate flow (waiting on Ibrahim's shapes).
-- No tests. Add them once the integration shape stabilises.
+```powershell
+npm.cmd --prefix apps/wallet run typecheck
+npm.cmd --prefix apps/wallet run build
+uv run python -m unittest discover -s services/gatekeeper/tests
+uv run python -m unittest discover -s services/payments/tests
+```

@@ -1,9 +1,10 @@
 import { useLanguage, type MessageKey } from "../i18n";
 import { paymentStatusLabel } from "../statusLabels";
 import { useEffect, useState } from "react";
-import { selectOrder, useWallet } from "../store";
+import { getPendingCheckoutOrder, refreshBankOrder, selectOrder, useWallet } from "../store";
+import { bankDemo } from "../bank";
 import { formatMinor } from "../money";
-import { IconArrowLeft, IconReview, IconX } from "../components/Icons";
+import { IconArrowLeft, IconCheck, IconReceipt, IconReview, IconX } from "../components/Icons";
 import { RoutePill } from "../components/Badge";
 import { navigate, useQuery } from "../router";
 import { ApiError } from "../api";
@@ -35,7 +36,7 @@ export function CheckoutCancel() {
   const query = useQuery();
   const orders = useWallet((s) => s.orders);
 
-  const orderId = query.get("order_id") ?? undefined;
+  const orderId = query.get("order_id") ?? getPendingCheckoutOrder();
   const reason = query.get("reason");
   const localOrder = orderId
     ? orders.find((o) => o.order_id === orderId)
@@ -51,6 +52,7 @@ export function CheckoutCancel() {
       .getOrder(orderId)
       .then((data) => {
         if (!cancelled) setRemote({ state: "ok", data });
+        if (bankDemo) void refreshBankOrder(orderId).catch(() => undefined);
       })
       .catch((e) => {
         if (!cancelled) {
@@ -68,13 +70,27 @@ export function CheckoutCancel() {
 
   function backToWallet() {
     if (localOrder) selectOrder(localOrder.order_id);
-    navigate("/");
+    navigate(localOrder ? "/?tab=timeline" : "/");
   }
 
   function reviewOrder() {
     if (localOrder) selectOrder(localOrder.order_id);
     navigate("/");
   }
+
+  const headline: Partial<Record<OrderStatus, MessageKey>> = {
+    paid: "statusPaid",
+    declined: "statusDeclined",
+    expired: "statusExpired",
+    refund_pending: "statusRefundPending",
+    refunded: "statusRefunded",
+    pending: "statusPending",
+    awaiting_customer: "providerCheckoutOpen",
+    creating: "statusCreating",
+  };
+  const confirmedPaid = reconciled?.status === "paid";
+  const finalFailure = reconciled?.status === "declined" || reconciled?.status === "expired";
+  const StatusIcon = confirmedPaid ? IconCheck : finalFailure ? IconX : IconReceipt;
 
   return (
     <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-10">
@@ -83,17 +99,19 @@ export function CheckoutCancel() {
 
         <div className="relative flex flex-col items-center text-center">
           <div
-            className="w-20 h-20 rounded-full bg-solana-purple text-white flex items-center justify-center shadow-[0_12px_32px_-8px_rgba(153,69,255,0.55)] ring-8 ring-solana-purple-50"
+            className={`w-20 h-20 rounded-full text-white flex items-center justify-center ring-8 ${confirmedPaid
+              ? "bg-emerald-500 ring-emerald-50"
+              : "bg-solana-purple ring-solana-purple-50"}`}
             aria-hidden
           >
-            <IconX width={34} height={34} />
+            <StatusIcon width={34} height={34} />
           </div>
 
           <div className="mt-6 label !text-solana-purple-700">
-            {t(remote.state === "loading" ? "checkingPaymentService" : "checkoutCanceled")}
+            {t(remote.state === "loading" ? "checkingPaymentService" : "checkoutReturned")}
           </div>
           <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold text-tbc-500 tracking-tight">
-            {t("noPaymentTaken")}
+            {t((reconciled && headline[reconciled.status]) ?? "unverifiedCheckout")}
           </h1>
 
           {localOrder && (

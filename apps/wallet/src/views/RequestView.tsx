@@ -1,51 +1,97 @@
-import { useWallet } from "../store";
+import { useState, type FormEvent } from "react";
+import { retryPendingOrder, submitRequest, useWallet } from "../store";
 import { formatMinor } from "../money";
 import { IconRequest } from "../components/Icons";
 import { useLanguage } from "../i18n";
+import { bankDemo } from "../bank";
+import { requests } from "../fixtures";
 
-export function RequestView() {
-  const { t } = useLanguage();
-  const req = useWallet((s) => s.requests[0]);
+export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
+  const { language, t } = useLanguage();
+  const mandate = useWallet(s => s.mandate);
+  const saved = useWallet(s => s.grantSaved);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [pendingOrderId, setPendingOrderId] = useState<string>();
+  const active = (!bankDemo || saved) && !mandate.revoked_at && Date.parse(mandate.expires_at) > Date.now();
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!text.trim() || !active || busy) return;
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setError(undefined);
+    try {
+      const result = await submitRequest(text.trim(), form.get("quote") === "revised");
+      if (result.decisionError) {
+        setPendingOrderId(result.orderId);
+        setError(result.decisionError);
+        return;
+      }
+      onSubmitted();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function retryDecision() {
+    if (!pendingOrderId || busy) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await retryPendingOrder(pendingOrderId);
+      setPendingOrderId(undefined);
+      onSubmitted();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <section className="card p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg bg-tbc-300/10 ring-1 ring-tbc-300/30 text-tbc-200 flex items-center justify-center">
-            <IconRequest width={18} height={18} />
-          </div>
-          <div>
-            <div className="label">{t("customerRequest")}</div>
-            <h2 className="mt-1 text-base font-semibold text-white">
-              {t("georgianRequest")}
-            </h2>
-          </div>
+    <section className="card p-5 sm:p-7">
+      <h2 className="flex items-center gap-2 text-xl font-extrabold">
+        <IconRequest width={20} height={20} /> {t("newRequest")}
+      </h2>
+      <p className="mt-2 text-sm text-tbc-400">{t("demoCatalogNotice")}</p>
+      <form onSubmit={submit} className="mt-5 space-y-4">
+        <div>
+          <label htmlFor="request-brief" className="label">{t("customerRequest")}</label>
+          <textarea id="request-brief" rows={3} required maxLength={500}
+            disabled={Boolean(pendingOrderId) || busy}
+            value={text} onChange={event => setText(event.target.value)}
+            className="input-bg mt-1 block w-full px-3 py-2" />
+          <button type="button" disabled={Boolean(pendingOrderId) || busy} className="mt-2 text-sm font-semibold underline"
+            onClick={() => setText(language === "ka" ? requests[0].text_ka : requests[0].text_en)}>
+            {t("useSampleRequest")}
+          </button>
         </div>
-        <div className="text-right">
-          <div className="label">{t("cap")}</div>
-          <div className="mt-0.5 text-lg font-semibold text-tbc-200 tabular">
-            {formatMinor(req.cap_minor, req.currency)}
-          </div>
+        <div>
+          <label htmlFor="request-quote" className="label">{t("demoQuote")}</label>
+          <select id="request-quote" name="quote" disabled={Boolean(pendingOrderId) || busy} className="input-bg mt-1 block w-full px-3 py-2">
+            <option value="original">{t("demoOriginal", { amount: formatMinor(13500) })}</option>
+            <option value="revised">{t("demoRevised", { amount: formatMinor(16000) })}</option>
+          </select>
         </div>
-      </div>
-
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
-        <div className="rounded-lg bg-navy-900/60 border border-navy-700/60 p-3">
-          <div className="label" lang="ka">ქართული</div>
-          <div className="mt-1.5 text-sm text-white leading-relaxed" lang="ka">
-            {req.text_ka}
+        <p className="text-sm font-semibold">{t("mandateCap")} · {formatMinor(mandate.max_order_minor)}</p>
+        {!active && <p className="text-sm text-tbc-400">{t("activeMandateRequired")}</p>}
+        {error && <p role="alert" className="break-words text-sm text-red-700">{pendingOrderId ? t("requestDecisionPending") : t("requestFailed")} {error}</p>}
+        {pendingOrderId && (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="mono text-xs">{pendingOrderId}</span>
+            <button type="button" disabled={busy} className="btn-primary" onClick={() => void retryDecision()}>
+              {t(busy ? "working" : "retryDecision")}
+            </button>
           </div>
-        </div>
-        <div className="rounded-lg bg-navy-900/60 border border-navy-700/60 p-3">
-          <div className="label" lang="en">English</div>
-          <div className="mt-1.5 text-sm text-white leading-relaxed" lang="en">
-            {req.text_en}
-          </div>
-        </div>
-      </div>
-
-      <div className="mono mt-3">
-        {t("requestId")}: {req.request_id} · {t("createdAt")}: {req.created_at}
-      </div>
+        )}
+        <button type="submit" disabled={!active || busy || !text.trim() || Boolean(pendingOrderId)} className="btn-primary">
+          {t(busy ? "working" : "submitRequest")}
+        </button>
+      </form>
     </section>
   );
 }

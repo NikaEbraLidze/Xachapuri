@@ -1,6 +1,6 @@
 import { useLanguage } from "../i18n";
 import { useState } from "react";
-import { restoreMandate, revokeMandate, useWallet } from "../store";
+import { checkoutAttempted, restoreMandate, revokeMandate, useWallet } from "../store";
 import { formatMinor } from "../money";
 import { IconMandate, IconRevoke, IconSearch } from "./Icons";
 import { useSolanaStatus } from "../useSolana";
@@ -8,14 +8,16 @@ import { usePaymentsStatus } from "../usePayments";
 import { ApiError } from "../api";
 import { solanaApi, type SolanaMandateStatus } from "../solana";
 import { IconReceipt } from "./Icons";
+import { bankDemo } from "../bank";
 
 export function ContextRail() {
   const { t } = useLanguage();
   const mandate = useWallet((s) => s.mandate);
   const orders = useWallet((s) => s.orders);
+  const grantSaved = useWallet(s => s.grantSaved);
   const revoked = !!mandate.revoked_at;
 
-  const paymentCalls = orders.filter((o) => !!o.receipt).length;
+  const paymentCalls = orders.filter(checkoutAttempted).length;
   const awaitingReview = orders.filter(
     (o) => o.state === "awaiting_review"
   ).length;
@@ -37,7 +39,7 @@ export function ContextRail() {
             </span>
           ) : (
             <span className="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300">
-              {t("active")}
+              {t(bankDemo && !grantSaved ? "unsaved" : "active")}
             </span>
           )}
         </div>
@@ -57,7 +59,7 @@ export function ContextRail() {
           <RowKV k={t("expires")} v={mandate.expires_at} mono />
         </dl>
 
-        {revoked ? (
+        {!bankDemo && (revoked ? (
           <button
             className="btn-ghost mt-6 w-full justify-center"
             onClick={restoreMandate}
@@ -72,13 +74,13 @@ export function ContextRail() {
             <IconRevoke width={15} height={15} />
             {t("revokeMandate")}
           </button>
-        )}
+        ))}
       </section>
 
       <section className="card p-6">
         <div className="label">{t("liveStats")}</div>
         <div className="mt-3 grid grid-cols-3 gap-2.5">
-          <MiniStat label={t("shortPaymentCalls")} value={paymentCalls} tone="accent" />
+          <MiniStat label={t("checkoutAttempts")} value={paymentCalls} tone="accent" />
           <MiniStat
             label={t("toReview")}
             value={awaitingReview}
@@ -88,7 +90,7 @@ export function ContextRail() {
         </div>
         <p className="mt-4 text-sm leading-relaxed text-tbc-400">
           {t("replayedFrom")}{" "}
-          <span className="mono !text-tbc-500">contracts/fixtures</span>{t("replayNote")}
+          <span className="mono !text-tbc-500">contracts/fixtures</span>{!bankDemo && t("replayNote")}
         </p>
       </section>
 

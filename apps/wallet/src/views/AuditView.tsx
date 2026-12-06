@@ -1,14 +1,14 @@
 import { useLanguage } from "../i18n";
-import { useWallet } from "../store";
+import { checkoutAttempted, selectOrder, useWallet } from "../store";
 import { formatMinor } from "../money";
 import { DecisionPill, RoutePill, StatePill } from "../components/Badge";
 import { IconAudit } from "../components/Icons";
 import type { Order } from "../types";
 
-export function AuditView() {
+export function AuditView({ onOpenTimeline }: { onOpenTimeline: () => void }) {
   const { t } = useLanguage();
   const orders = useWallet((s) => s.orders);
-  const paymentCalls = orders.reduce((n, o) => n + (o.receipt ? 1 : 0), 0);
+  const paymentCalls = orders.filter(checkoutAttempted).length;
   const blocked = orders.filter(
     (o) => o.state === "rejected_by_customer" || o.state === "blocked"
   );
@@ -29,7 +29,7 @@ export function AuditView() {
 
       <div className="mt-5 grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5">
         <Stat
-          label={t("paymentCalls")}
+          label={t("checkoutAttempts")}
           value={paymentCalls.toString()}
           tone={paymentCalls === 0 ? "ok" : "accent"}
         />
@@ -39,7 +39,7 @@ export function AuditView() {
       {/* Mobile: card list */}
       <ul className="mt-5 sm:hidden space-y-2.5">
         {orders.map((o) => (
-          <OrderRowCard key={o.order_id} order={o} />
+          <OrderRowCard key={o.order_id} order={o} onOpenTimeline={onOpenTimeline} />
         ))}
       </ul>
 
@@ -60,7 +60,10 @@ export function AuditView() {
           <tbody className="divide-y divide-tbc-100 bg-white">
             {orders.map((o) => (
               <tr key={o.order_id} className="hover:bg-tbc-50/70">
-                <Td mono>{o.order_id}</Td>
+                <Td>
+                  <OrderLink order={o} onOpenTimeline={onOpenTimeline} />
+                  <div className="mt-1 text-xs">{o.intent.items.map(item => item.name).join(", ")}</div>
+                </Td>
                 <Td>{o.intent.merchant_id}</Td>
                 <Td className="tabular font-extrabold whitespace-nowrap">
                   {formatMinor(o.intent.total_minor)}
@@ -70,6 +73,9 @@ export function AuditView() {
                 </Td>
                 <Td>
                   <DecisionPill outcome={o.decision?.outcome} />
+                  {o.decision?.reason_codes.length ? (
+                    <div className="mono mt-1">{o.decision.reason_codes.join(", ")}</div>
+                  ) : null}
                 </Td>
                 <Td>
                   <StatePill state={o.state} />
@@ -88,14 +94,15 @@ export function AuditView() {
   );
 }
 
-function OrderRowCard({ order }: { order: Order }) {
+function OrderRowCard({ order, onOpenTimeline }: { order: Order; onOpenTimeline: () => void }) {
   const { t } = useLanguage();
   return (
     <li className="rounded-xl border border-tbc-100 bg-tbc-50/60 p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="mono truncate">{order.order_id}</span>
+        <OrderLink order={order} onOpenTimeline={onOpenTimeline} />
         <StatePill state={order.state} />
       </div>
+      <div className="mt-1 text-xs">{order.intent.items.map(item => item.name).join(", ")}</div>
       <div className="mt-1.5 flex items-center justify-between gap-2">
         <span className="text-sm text-tbc-500 font-bold truncate">
           {order.intent.merchant_id}
@@ -108,6 +115,9 @@ function OrderRowCard({ order }: { order: Order }) {
         <RoutePill route={order.intent.route} />
         <DecisionPill outcome={order.decision?.outcome} />
       </div>
+      {order.decision?.reason_codes.length ? (
+        <div className="mono mt-1 break-words">{order.decision.reason_codes.join(", ")}</div>
+      ) : null}
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="label">{t("receipt")}</span>
         <span className="mono !text-tbc-500 truncate">
@@ -115,6 +125,16 @@ function OrderRowCard({ order }: { order: Order }) {
         </span>
       </div>
     </li>
+  );
+}
+
+function OrderLink({ order, onOpenTimeline }: { order: Order; onOpenTimeline: () => void }) {
+  return (
+    <button type="button" className="mono min-w-0 max-w-full truncate text-left underline"
+      title={order.order_id}
+      onClick={() => { selectOrder(order.order_id); onOpenTimeline(); }}>
+      {order.order_id}
+    </button>
   );
 }
 

@@ -1,5 +1,6 @@
 import { useLanguage } from "../i18n";
-import { approveReview, completePayment, rejectReview, useWallet } from "../store";
+import { approveReview, canCheckout, canReview, completePayment, rejectReview, useWallet } from "../store";
+import { bankDemo } from "../bank";
 import { formatMinor } from "../money";
 import { RoutePill, StatePill } from "./Badge";
 import { IconReceipt, IconReview } from "./Icons";
@@ -9,11 +10,12 @@ export function HeroOrder() {
   const order = useWallet((s) =>
     s.orders.find((o) => o.order_id === s.selectedOrderId)
   );
-  const request = useWallet((s) => s.requests[0]);
+  const request = useWallet((s) => s.requests.find(r => r.request_id === order?.request_id));
+  const mandate = useWallet(s => s.mandate);
   if (!order) return null;
 
-  const awaitingReview = order.state === "awaiting_review";
-  const canPay = order.state === "authorized";
+  const awaitingReview = canReview(order, mandate);
+  const canPay = canCheckout(order, mandate);
 
   return (
     <section
@@ -56,8 +58,8 @@ export function HeroOrder() {
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
           <HeroField
             label={t("customerAsked")}
-            value={language === "ka" ? request.text_ka : request.text_en}
-            sub={language === "en" ? request.text_ka : undefined}
+            value={request?.text ?? (language === "ka" ? request?.text_ka : request?.text_en) ?? "—"}
+            sub={language === "en" && !request?.text ? request?.text_ka : undefined}
           />
           <HeroField
             label={t("merchant")}
@@ -71,7 +73,7 @@ export function HeroOrder() {
           />
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap pt-1">
+        {!bankDemo && <div className="flex items-center gap-2 flex-wrap pt-1">
           {awaitingReview && (
             <>
               <button
@@ -103,7 +105,7 @@ export function HeroOrder() {
               {t("noAction")}
             </span>
           )}
-        </div>
+        </div>}
       </div>
     </section>
   );

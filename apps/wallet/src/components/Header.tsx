@@ -2,12 +2,14 @@ import { useLanguage } from "../i18n";
 import { useWallet } from "../store";
 import { useGatekeeperStatus } from "../useGatekeeper";
 import { usePaymentsStatus } from "../usePayments";
+import { bankDemo } from "../bank";
 
 export function Header() {
   const { language, setLanguage, t } = useLanguage();
   const revokedAt = useWallet((s) => s.mandate.revoked_at);
   const mandateId = useWallet((s) => s.mandate.mandate_id);
   const mandateVersion = useWallet((s) => s.mandate.version);
+  const grantSaved = useWallet(s => s.grantSaved);
   const gatekeeper = useGatekeeperStatus();
   const payments = usePaymentsStatus();
 
@@ -45,7 +47,7 @@ export function Header() {
           ) : (
             <span className="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]" />
-              <span className="sr-only sm:not-sr-only">{t("mandateActive")}</span>
+              <span className="sr-only sm:not-sr-only">{t(bankDemo && !grantSaved ? "unsaved" : "mandateActive")}</span>
             </span>
           )}
         </div>
