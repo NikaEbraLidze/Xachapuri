@@ -2,6 +2,7 @@ from typing import Literal
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from contracts.payment_profiles import enabled_routes
 
 
 class Settings(BaseSettings):
@@ -11,9 +12,16 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     mandate_backend: Literal["bank_managed", "solana_devnet"] = "bank_managed"
     payment_provider: Literal["flitt", "stripe", "solana_devnet"] = "flitt"
+    payment_enabled_providers: str | None = None
+
+    @property
+    def enabled_payment_routes(self) -> tuple[str, ...]:
+        return enabled_routes(self.payment_provider, self.payment_enabled_providers)
+
     gaia_authorization_secret: SecretStr | None = None
     gaia_database_path: str = ".data/gaia.sqlite3"
     payment_service_url: str = "http://127.0.0.1:8010"
+    solana_adapter_url: str = "http://127.0.0.1:8005"
     authorization_ttl_seconds: int = Field(default=300, ge=10, le=900)
     # Injection screen: Gemini Decision 1. Without a key, /v1/screenings returns 503.
     gemini_api_key: SecretStr | None = None
@@ -23,6 +31,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def check_profile(self) -> "Settings":
+        self.enabled_payment_routes
         supported_profiles = {
             ("bank_managed", "flitt"),
             ("bank_managed", "stripe"),

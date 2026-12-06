@@ -1,0 +1,14 @@
+{
+  "order": {
+    "order_id": "solana-checkout-example-001",
+    "quote_id": "quote-ladder-example-001",
+    "merchant_id": "geotech-demo",
+    "currency": "GEL",
+    "line_items": [{"sku": "ssd-1tb-demo", "name": "Samsung T7 Portable SSD 1 TB", "quantity": 1, "unit_amount_minor": 13000}],
+    "delivery_minor": 500,
+    "total_minor": 13500,
+    "route": "solana_devnet",
+    "authorization_id": "example-veriguard-authorization"
+  },
+  "authorization_token": "REPLACE_WITH_VERIGUARD_SHORT_LIVED_SIGNED_TOKEN"
+}

@@ -15,6 +15,7 @@ export interface Health {
 }
 
 export interface Profile {
+  enabled_payment_providers?: string[];
   mandate_backend: string;
   payment_provider: string;
   app_env: string;

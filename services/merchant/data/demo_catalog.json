@@ -10,7 +10,8 @@
       "currency": "GEL",
       "supported_routes": [
         "flitt",
-        "stripe"
+        "stripe",
+        "solana_devnet"
       ],
       "source": "fixture"
     },
@@ -209,7 +210,8 @@
       "currency": "GEL",
       "supported_routes": [
         "flitt",
-        "stripe"
+        "stripe",
+        "solana_devnet"
       ],
       "source": "fixture",
       "untrusted_content": {
@@ -308,7 +310,8 @@
       "currency": "GEL",
       "supported_routes": [
         "flitt",
-        "stripe"
+        "stripe",
+        "solana_devnet"
       ],
       "source": "fixture",
       "untrusted_content": {
@@ -407,7 +410,8 @@
       "currency": "GEL",
       "supported_routes": [
         "flitt",
-        "stripe"
+        "stripe",
+        "solana_devnet"
       ],
       "source": "fixture",
       "untrusted_content": {
@@ -869,7 +873,8 @@
       "currency": "GEL",
       "supported_routes": [
         "flitt",
-        "stripe"
+        "stripe",
+        "solana_devnet"
       ],
       "source": "fixture",
       "untrusted_content": {
@@ -935,7 +940,8 @@
       "currency": "GEL",
       "supported_routes": [
         "flitt",
-        "stripe"
+        "stripe",
+        "solana_devnet"
       ],
       "source": "fixture",
       "untrusted_content": {
@@ -1001,7 +1007,8 @@
       "currency": "GEL",
       "supported_routes": [
         "flitt",
-        "stripe"
+        "stripe",
+        "solana_devnet"
       ],
       "source": "fixture",
       "untrusted_content": {
@@ -1463,7 +1470,8 @@
       "currency": "GEL",
       "supported_routes": [
         "flitt",
-        "stripe"
+        "stripe",
+        "solana_devnet"
       ],
       "source": "fixture",
       "untrusted_content": {
@@ -1529,7 +1537,8 @@
       "currency": "GEL",
       "supported_routes": [
         "flitt",
-        "stripe"
+        "stripe",
+        "solana_devnet"
       ],
       "source": "fixture",
       "untrusted_content": {
@@ -1595,7 +1604,8 @@
       "currency": "GEL",
       "supported_routes": [
         "flitt",
-        "stripe"
+        "stripe",
+        "solana_devnet"
       ],
       "source": "fixture",
       "untrusted_content": {
@@ -2057,7 +2067,8 @@
       "currency": "GEL",
       "supported_routes": [
         "flitt",
-        "stripe"
+        "stripe",
+        "solana_devnet"
       ],
       "source": "fixture",
       "untrusted_content": {

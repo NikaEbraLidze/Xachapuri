@@ -1,20 +1,23 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { retryPendingOrder, saveMandate, submitRequest, useWallet } from "../store";
 import { formatMinor } from "../money";
 import { IconRequest } from "../components/Icons";
 import { useLanguage } from "../i18n";
 import { bankDemo, demoGrant } from "../bank";
 import { requests } from "../fixtures";
+import { useSelectedPaymentRoute } from "../paymentSelection";
 
 export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
   const { language, t } = useLanguage();
   const mandate = useWallet(s => s.mandate);
   const saved = useWallet(s => s.grantSaved);
+  const selectedRoute = useSelectedPaymentRoute();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [pendingOrderId, setPendingOrderId] = useState<string>();
-  const active = (!bankDemo || saved) && !mandate.revoked_at && Date.parse(mandate.expires_at) > Date.now();
+  useEffect(() => { if (!pendingOrderId) setError(undefined); }, [selectedRoute, pendingOrderId]);
+  const active = (!bankDemo || (saved && (!selectedRoute || mandate.allowed_routes?.includes(selectedRoute)))) && !mandate.revoked_at && Date.parse(mandate.expires_at) > Date.now();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -101,7 +104,7 @@ export function RequestView({ onSubmitted }: { onSubmitted: () => void }) {
         {!active && (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-tbc-400">{t("activeMandateRequired")}</p>
-            {bankDemo && !saved && !mandate.revoked_at && (
+            {bankDemo && !mandate.revoked_at && (
               <button type="button" disabled={busy} className="btn-ghost" onClick={() => void activateDefaultMandate()}>
                 {t(busy ? "working" : "saveMandate")}
               </button>

@@ -27,7 +27,7 @@ class AuthorizedOrder(BaseModel):
     line_items: list[PaymentLineItem] = Field(min_length=1)
     delivery_minor: int = Field(ge=0)
     total_minor: int = Field(gt=0)
-    route: Literal["flitt", "stripe"]
+    route: Literal["flitt", "stripe", "solana_devnet"]
     authorization_id: str = Field(min_length=1)
 
     def validate_total(self) -> None:
@@ -41,7 +41,7 @@ class AuthorizedOrder(BaseModel):
 
 class CheckoutLink(BaseModel):
     order_id: str
-    provider: Literal["flitt", "stripe"]
+    provider: Literal["flitt", "stripe", "solana_devnet"]
     provider_reference: str
     checkout_url: str
     status: Literal["awaiting_customer"] = "awaiting_customer"
@@ -49,7 +49,7 @@ class CheckoutLink(BaseModel):
 
 class ProviderPaymentStatus(BaseModel):
     order_id: str
-    provider: Literal["flitt", "stripe"]
+    provider: Literal["flitt", "stripe", "solana_devnet"]
     provider_reference: str
     status: Literal["pending", "paid", "declined", "expired", "refunded"]
     amount_minor: int
@@ -60,7 +60,7 @@ class PaymentEvent(BaseModel):
     event_id: str
     order_id: str
     authorization_id: str | None = None
-    provider: Literal["flitt", "stripe"]
+    provider: Literal["flitt", "stripe", "solana_devnet"]
     provider_reference: str
     status: Literal["pending", "paid", "declined", "expired", "refunded"]
     amount_minor: int

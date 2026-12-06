@@ -3,7 +3,7 @@ import {
   getAssociatedTokenAddressSync,
   TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
-import { Connection, PublicKey, SystemProgram } from "@solana/web3.js";
+import { Connection, Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
 import {
   computeAuditCommitment,
   deriveMandatePda,
@@ -44,9 +44,12 @@ async function main(): Promise<void> {
   }
 
   const connection = new Connection(rpcUrl, "finalized");
+  if (await connection.getGenesisHash() !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
+    throw new Error("Only Solana Devnet is supported");
+  }
   const programId = new PublicKey(programIdStr);
 
-  if (command === "execute-payment") {
+  if (command === "execute-payment" || command === "read-payment") {
     const mandateId = flags["mandate-id"] || "mandate-demo-001";
     const orderId = flags["order-id"];
     const amountMinor = Number(flags["amount-minor"]);
@@ -70,8 +73,9 @@ async function main(): Promise<void> {
       throw new Error("SOLANA_MERCHANT_PUBKEY and SOLANA_TEST_MINT are required");
     }
 
-    const owner = loadKeypairRequired(ownerPath);
-    const executor = loadKeypairRequired(executorPath);
+    const owner = command === "read-payment" && flags["owner"]
+      ? {publicKey: new PublicKey(flags["owner"])} : loadKeypairRequired(ownerPath);
+    const executor = command === "read-payment" ? Keypair.generate() : loadKeypairRequired(executorPath);
     const merchant = new PublicKey(merchantStr);
     const mint = new PublicKey(mintStr);
     const program = loadProgram(connection, executor, programIdStr);
@@ -87,6 +91,25 @@ async function main(): Promise<void> {
       quoteDigest,
       mandateVersion
     );
+
+    const mandate: any = await (program.account as any).mandate.fetch(mandatePda);
+    if (Number(mandate.version) !== mandateVersion) throw new Error("Mandate version mismatch");
+    if (command === "read-payment") {
+      const receipt: any = await (program.account as any).orderReceipt.fetchNullable(orderReceiptPda);
+      if (!receipt) { process.stdout.write(JSON.stringify({found:false})+"\n"); return; }
+      if (!receipt.merchant.equals(merchant) || !receipt.mint.equals(mint)
+          || receipt.amountMinor.toString() !== String(amountMinor)
+          || !Buffer.from(receipt.auditCommitment).equals(auditCommitment)) {
+        throw new Error("On-chain receipt does not match this order");
+      }
+      const signatures = await connection.getSignaturesForAddress(orderReceiptPda, {limit:10}, "finalized");
+      const transaction = signatures.find(s => !s.err);
+      if (!transaction) throw new Error("No finalized receipt signature found");
+      process.stdout.write(JSON.stringify({found:true, signature:transaction.signature,
+        mandate_pda:mandatePda.toBase58(), order_receipt_pda:orderReceiptPda.toBase58(),
+        merchant:merchant.toBase58(), mint:mint.toBase58(), amount_minor:amountMinor,
+        audit_commitment:auditCommitment.toString("hex")})+"\n"); return;
+    }
 
     const signature = await program.methods
       .executePayment(

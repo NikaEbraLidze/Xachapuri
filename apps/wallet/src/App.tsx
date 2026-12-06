@@ -14,6 +14,7 @@ import { RequestView } from "./views/RequestView";
 import { OfferLadder } from "./views/OfferLadder";
 import { bankDemo } from "./bank";
 import { useWallet } from "./store";
+import { PaymentProviderSelector } from "./components/PaymentProviderSelector";
 import {
   IconAudit,
   IconMandate,
@@ -100,6 +101,7 @@ function WalletHome() {
   return (
     <main className={`flex-1 w-full mx-auto px-4 sm:px-6 xl:px-10 py-4 sm:py-6 grid grid-cols-1 gap-4 sm:gap-6 ${tab === "offerLadder" ? "max-w-[1240px]" : "xl:grid-cols-[minmax(0,1fr)_340px]"}`}>
       <section className="space-y-4 sm:space-y-6 min-w-0">
+        <PaymentProviderSelector />
         {tab !== "offerLadder" && <><OrderPicker /><HeroOrder /></>}
         {tab !== "offerLadder" && hasExampleOrders && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="note">

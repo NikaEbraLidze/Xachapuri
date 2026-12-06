@@ -147,7 +147,7 @@ class PaymentRepository:
             ).fetchone()
             if row is None:
                 raise UnknownOrder(order_id)
-            if row["status"] not in {"creating", "awaiting_customer"}:
+            if row["status"] not in {"creating", "awaiting_customer", "pending"}:
                 return
             connection.execute(
                 """UPDATE payment_orders
