@@ -53,7 +53,7 @@ export function TimelineView() {
   const total = order.intent.total_minor;
   const canPay = canCheckout(order, mandate);
   const canRefund = bankDemo
-    ? order.state === "paid"
+    ? order.state === "paid" && order.intent.route !== "solana_devnet"
     : order.state === "offline_test_recorded";
   const canReconcile = bankDemo && Boolean(order.bank);
 
@@ -64,7 +64,7 @@ export function TimelineView() {
       if (bankDemo) {
         await refreshBankOrder(order.order_id);
       } else {
-        const stored = await paymentsApi.getOrder(order.order_id);
+        const stored = await paymentsApi.getOrder(order.order_id, order.intent.route);
         applyPaymentStatus(order.order_id, {
           status: stored.status,
           provider_reference: stored.provider_reference,
@@ -108,7 +108,7 @@ export function TimelineView() {
           </div>
         </div>
         <div className="text-right shrink-0">
-          <StatePill state={order.state} />
+          <StatePill state={order.state} example={order.example} />
           <div className="mt-2 text-2xl font-extrabold text-tbc-500 tabular tracking-tight whitespace-nowrap">
             {formatMinor(total)}
           </div>

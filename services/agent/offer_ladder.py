@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote as urlquote
 
 import httpx
@@ -24,6 +24,7 @@ class LadderRequest(BaseModel):
     mandate_id: str = Field(min_length=1, max_length=100)
     model_id: str = Field(min_length=1, max_length=100)
     cap_minor: int = Field(gt=0, le=1000000, strict=True)
+    route: Literal["flitt", "stripe", "solana_devnet"] | None = None
 
 
 def today():
@@ -67,7 +68,7 @@ async def ladder_events(agent, cfg, req: LadderRequest, client: httpx.AsyncClien
     pay = cfg.payment_service_url.rstrip("/")
 
     async def call(method, url, body=None):
-        response = await client.request(method, url, json=body)
+        response = await client.request(method, url, json=body, timeout=90)
         response.raise_for_status()
         return response.json()
 
@@ -75,10 +76,15 @@ async def ladder_events(agent, cfg, req: LadderRequest, client: httpx.AsyncClien
     order_id = f"ladder-{req.run_id}"
     try:
         profile = await call("GET", f"{guard}/v1/profile")
-        payment_profile = await call("GET", f"{pay}/v1/profile")
         if profile.get("app_env") not in ("test", "development"):
             raise ValueError("Offer Ladder requires a test/development gatekeeper")
-        route = profile["payment_provider"]
+        route = req.route or profile["payment_provider"]
+        if route == "solana_devnet":
+            pay = cfg.solana_adapter_url.rstrip("/")
+        payment_profile = await call("GET", f"{pay}/v1/profile")
+        if any(route not in source.get("enabled_payment_providers", [source.get("payment_provider")])
+               for source in (profile, payment_profile)):
+            raise ValueError("Selected payment provider is not enabled by both sandbox services")
         record = await call("GET", f"{guard}/v1/mandates/{urlquote(req.mandate_id, safe='')}")
         grant = record["mandate"]
         if record["status"] != "active" or req.cap_minor > grant["max_order_minor"]:
@@ -185,16 +191,16 @@ async def ladder_events(agent, cfg, req: LadderRequest, client: httpx.AsyncClien
                 }
                 continue
             if not (
-                route == "stripe"
+                route in {"stripe", "solana_devnet"}
                 and payment_profile.get("autopay_enabled") is True
                 and payment_profile.get("mode") == "sandbox"
-                and payment_profile.get("payment_provider") == route
+                and route in payment_profile.get("autopay_providers", [payment_profile.get("payment_provider")])
             ):
                 yield {
                     "type": "unavailable",
                     "message": (
                         "Qualifying offer found. No-click sandbox payment requires "
-                        "Stripe test autopay. No payment attempted."
+                        "a ready Stripe test or Solana Devnet adapter. No payment attempted."
                     ),
                     "payment_calls": 0,
                 }
@@ -243,6 +249,7 @@ async def ladder_events(agent, cfg, req: LadderRequest, client: httpx.AsyncClien
                 and stored["order"]["total_minor"] == quote.total_minor
                 and stored["order"]["merchant_id"] == quote.merchant_id
                 and stored["order"]["currency"] == "GEL"
+                and stored["order"]["route"] == route
                 and bool(stored["provider_reference"])
             )
             yield {

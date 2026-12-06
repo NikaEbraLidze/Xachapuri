@@ -39,18 +39,20 @@ export function CheckoutCancel() {
 
   const orderId = query.get("order_id") ?? getPendingCheckoutOrder();
   const reason = query.get("reason");
+  const providerParam = query.get("provider");
   const localOrder = orderId
     ? orders.find((o) => o.order_id === orderId)
     : undefined;
 
   const [remote, setRemote] = useState<RemoteState>({ state: "idle" });
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
     if (!orderId || !bankDemo) return;
     let cancelled = false;
     setRemote({ state: "loading" });
     paymentsApi
-      .getOrder(orderId)
+      .getOrder(orderId, localOrder?.intent.route ?? providerParam ?? undefined)
       .then((data) => {
         if (!cancelled) setRemote({ state: "ok", data });
         if (bankDemo) void refreshBankOrder(orderId).catch(() => undefined);
@@ -65,7 +67,7 @@ export function CheckoutCancel() {
     return () => {
       cancelled = true;
     };
-  }, [orderId]);
+  }, [orderId, refreshVersion, localOrder?.intent.route, providerParam]);
 
   const reconciled = remote.state === "ok" ? remote.data : undefined;
 
@@ -76,7 +78,7 @@ export function CheckoutCancel() {
 
   function reviewOrder() {
     if (localOrder) selectOrder(localOrder.order_id);
-    navigate("/");
+    navigate("/?tab=review");
   }
 
   const headline: Partial<Record<OrderStatus, MessageKey>> = {
@@ -182,7 +184,7 @@ export function CheckoutCancel() {
                   href={reconciled.checkout_url}
                   className="mt-1 inline-block text-sm text-tbc-500 font-semibold underline break-all"
                 >
-                  {reconciled.checkout_url}
+                  {t("resumeCheckout")}
                 </a>
               </div>
             )}
@@ -199,6 +201,12 @@ export function CheckoutCancel() {
         </dl>
 
         <div className="relative mt-8 flex items-center justify-center gap-3 flex-wrap">
+          {bankDemo && orderId && (
+            <button className="btn-ghost btn-lg" disabled={remote.state === "loading"}
+              onClick={() => setRefreshVersion(version => version + 1)}>
+              {t(remote.state === "loading" ? "refreshing" : "refreshPayments")}
+            </button>
+          )}
           <button className="btn-primary btn-lg" onClick={reviewOrder}>
             <IconReview width={16} height={16} />
             {t("reviewOrder")}

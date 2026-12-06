@@ -6,7 +6,7 @@ import { paymentsApi } from "./payments";
 import { shopWithAgent } from "./agent";
 
 interface WalletState {
-  mandate: Mandate & Partial<Pick<MandateGrant, "daily_order_limit" | "daily_spend_limit_minor">>;
+  mandate: Mandate & Partial<Pick<MandateGrant, "daily_order_limit" | "daily_spend_limit_minor" | "allowed_routes">>;
   orders: Order[];
   requests: typeof requests;
   selectedOrderId: string;
@@ -23,20 +23,31 @@ const replay: WalletState = {
   selectedOrderId: sampleOrders[1]?.order_id ?? sampleOrders[0].order_id,
 };
 
+function withDemoOrders(saved: WalletState): WalletState {
+  if (saved.orders.length) return saved;
+  return {
+    ...saved,
+    orders: sampleOrders.map(order => ({ ...order, example: true })),
+    requests: [...saved.requests, ...requests.filter(request =>
+      !saved.requests.some(existing => existing.request_id === request.request_id))],
+    selectedOrderId: replay.selectedOrderId,
+  };
+}
+
 function initialState(): WalletState {
   if (!bankDemo) return replay;
   try {
     const saved = sessionStorage.getItem(sessionKey);
-    if (saved) return JSON.parse(saved) as WalletState;
+    if (saved) return withDemoOrders(JSON.parse(saved) as WalletState);
   } catch {
     // The demo can still be used without restoring a past session.
   }
-  return {
+  return withDemoOrders({
     mandate: { ...demoGrant, mandate_id: `mandate-${crypto.randomUUID()}` },
     requests: [],
     orders: [],
     selectedOrderId: "",
-  };
+  });
 }
 
 let state = initialState();
@@ -108,12 +119,12 @@ export function registerLadderOrder(grant: MandateGrant, intent: Order["intent"]
 }
 
 export function canReview(order: Order, mandate: Mandate) {
-  return order.state === "awaiting_review" && order.decision?.outcome === "review" &&
+  return !order.example && order.state === "awaiting_review" && order.decision?.outcome === "review" &&
     isCurrentMandate(order, mandate);
 }
 
 export function canCheckout(order: Order, mandate: Mandate) {
-  return (order.state === "authorized" || (!bankDemo && order.state === "offline_test_authorized")) && order.decision?.outcome !== "block" &&
+  return !order.example && (order.state === "authorized" || (!bankDemo && order.state === "offline_test_authorized")) && order.decision?.outcome !== "block" &&
     isCurrentMandate(order, mandate) &&
     (!order.bank || (!!order.bank.authorizationExpiresAt &&
       Date.parse(order.bank.authorizationExpiresAt) > Date.now()));
@@ -133,6 +144,7 @@ export async function saveMandate(edits: MandateEdits) {
   const grant: MandateGrant = {
     ...demoGrant,
     ...edits,
+    allowed_routes: bankDemo ? [await bank.route()] : demoGrant.allowed_routes,
     mandate_id: replacement ? `mandate-${crypto.randomUUID()}` : before.mandate_id,
     version: replacement || (bankDemo && !state.grantSaved) ? 1 : before.version + 1,
   };
@@ -257,6 +269,7 @@ export async function retryPendingOrder(orderId: string) {
 }
 
 export async function evaluateNewOrder(order: Order) {
+  if (order.example) throw new Error("Built-in test examples cannot be submitted. Create a new shopping request.");
   if (bankDemo) {
     applyBankDecision(order.order_id, await bank.decide(order.intent));
     await refreshBankAudit(order.order_id);
@@ -356,7 +369,7 @@ export async function refreshBankOrder(id: string, reconcile = true) {
     }));
   }
   if (reconcile && decision.status === "paid") {
-    const payment = await paymentsApi.getOrder(id);
+    const payment = await paymentsApi.getOrder(id, decision.route);
     if (payment.status === "refund_pending") {
       updateOrder(id, order => ({ ...order, state: "refund_initiated" }));
     }

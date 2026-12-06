@@ -29,9 +29,10 @@ export function ContextRail({ onNavigate }: { onNavigate: (tab: RailTab) => void
   const grantSaved = useWallet((s) => s.grantSaved);
   const revoked = !!mandate.revoked_at;
 
-  const paymentCalls = orders.filter(checkoutAttempted).length;
-  const awaitingReview = orders.filter((o) => o.state === "awaiting_review").length;
-  const authorized = orders.filter(
+  const liveOrders = orders.filter((order) => !order.example);
+  const paymentCalls = liveOrders.filter(checkoutAttempted).length;
+  const awaitingReview = liveOrders.filter((o) => o.state === "awaiting_review").length;
+  const authorized = liveOrders.filter(
     (o) => o.state === "authorized" || o.state === "offline_test_authorized"
   ).length;
 

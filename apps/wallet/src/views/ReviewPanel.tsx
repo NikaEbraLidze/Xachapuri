@@ -2,6 +2,7 @@ import { useLanguage } from "../i18n";
 import { useState } from "react";
 import {
   canReview,
+  canCheckout,
   evaluateNewOrder,
   logRecheck,
   refreshBankOrder,
@@ -14,7 +15,7 @@ import { IconArrow, IconReview } from "../components/Icons";
 import { ApiError } from "../api";
 import { bankDemo } from "../bank";
 
-export function ReviewPanel() {
+export function ReviewPanel({ onOpenTimeline }: { onOpenTimeline: () => void }) {
   const { t } = useLanguage();
   const order = useWallet((s) =>
     s.orders.find((o) => o.order_id === s.selectedOrderId)
@@ -64,7 +65,7 @@ export function ReviewPanel() {
           <div>
             <div className="label">{t("review")}</div>
             <h2 className="mt-1 text-xl font-extrabold text-tbc-500">
-              {t(bankDemo ? "veriguardDecision" : "offlineTestDecision")}
+              {t(bankDemo && !order.example ? "veriguardDecision" : "offlineTestDecision")}
             </h2>
           </div>
         </div>
@@ -127,7 +128,7 @@ export function ReviewPanel() {
       <div className="mt-4 flex items-center gap-2 flex-wrap">
         <button
           className="btn-ghost"
-          disabled={recheck.state === "loading"}
+          disabled={order.example || recheck.state === "loading"}
           onClick={async () => {
             setRecheck({ state: "loading" });
             logRecheck(order.order_id);
@@ -216,6 +217,12 @@ export function ReviewPanel() {
       )}
 
       <div className="mt-6 flex items-center gap-2 flex-wrap">
+        {(canCheckout(order, activeMandate) ||
+          (order.state === "payment_pending" && order.bank?.checkoutUrl)) && (
+          <button className="btn-primary btn-lg" onClick={onOpenTimeline}>
+            {t("continueToCheckout")}
+          </button>
+        )}
         <button
           className="btn-primary btn-lg"
           disabled={!reviewable || review === "busy" || recheck.state === "loading"}

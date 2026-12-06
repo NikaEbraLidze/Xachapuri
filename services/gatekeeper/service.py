@@ -40,7 +40,7 @@ from .policy import REVIEW_REASONS, classify, policy_reasons, quote_digest
 from .screen import UNAVAILABLE, TextVerdict
 from .store import Store, Tx, parse_ts, ts
 
-CHECKOUT_ROUTES = frozenset({"flitt", "stripe"})
+CHECKOUT_ROUTES = frozenset({"flitt", "stripe", "solana_devnet"})
 # Once an order reaches a provider, its quote can no longer be replaced.
 SUBMITTED_STATUSES = frozenset(
     {"submitted", "payment_pending", "paid", "declined", "expired", "refunded"}
@@ -105,11 +105,15 @@ class VeriGuard:
         authorization_ttl: timedelta = timedelta(minutes=5),
         clock: Callable[[], datetime] = _now,
         screen: Screen | None = None,
+        enabled_payment_routes: tuple[str, ...] | None = None,
+        payment_clients: dict[str, PaymentClient] | None = None,
     ) -> None:
         self.screen = screen
         self.store = store
         self.payment_provider = payment_provider
+        self.enabled_payment_routes = enabled_payment_routes or (payment_provider,)
         self.payment_client = payment_client
+        self.payment_clients = payment_clients or {}
         self.authorization_secret = authorization_secret
         self.authorization_ttl = authorization_ttl
         self.clock = clock
@@ -418,7 +422,8 @@ class VeriGuard:
             payment_order, secret=self.authorization_secret, issued_at=int(now.timestamp())
         )
         try:
-            link = self.payment_client.create_checkout(payment_order, token)
+            client = self.payment_clients.get(intent.route, self.payment_client)
+            link = client.create_checkout(payment_order, token)
         except PaymentRejected as exc:
             with self.store.transaction() as tx:
                 tx.update_order(order_id, now, status="payment_rejected")
@@ -461,7 +466,9 @@ class VeriGuard:
         if order["status"] not in {"submitted", "payment_pending", "paid"}:
             return self.get_order(order_id)
         try:
-            remote = self.payment_client.get_order(order_id)
+            route = PurchaseIntent.model_validate_json(order["intent"]).route
+            client = self.payment_clients.get(route, self.payment_client)
+            remote = client.get_order(order_id)
         except PaymentUncertain as exc:
             raise PaymentFailed(str(exc), uncertain=True) from exc
         now = self.clock()
@@ -569,7 +576,7 @@ class VeriGuard:
             reasons += policy_reasons(grant, intent, now)
         if tx.quarantined(intent.merchant_id, [item.sku for item in intent.items]):
             reasons.append("listing_quarantined")
-        if intent.route != self.payment_provider:
+        if intent.route not in self.enabled_payment_routes:
             reasons.append("route_not_enabled")
         if intent.route in CHECKOUT_ROUTES:
             try:

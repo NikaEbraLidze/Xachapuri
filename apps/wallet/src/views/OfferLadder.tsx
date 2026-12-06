@@ -12,7 +12,7 @@ export type Row = { offer: Offer; checks: Record<string, boolean>; delivery_date
 export type Event = { type: string; message?: string; payment_calls?: number; verified?: boolean;
   intent?: PurchaseIntent; decision?: BankDecision;
   deadline?: string; order_id?: string; receipt?: { status: string; provider_reference: string;
-    checkout_url?: string; order: { total_minor: number; currency: string; merchant_id: string } } };
+    checkout_url?: string; order: { total_minor: number; currency: string; merchant_id: string; route?: string } } };
 const BASE = (import.meta.env.VITE_AGENT_API_BASE || "/agent").replace(/\/$/, "");
 
 export function OfferLadder() {
@@ -65,7 +65,7 @@ export function OfferLadder() {
       registerLadderMandate(grant);
       const response = await fetch(`${BASE}/v1/agent/offer-ladder/run`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ run_id: runId, mandate_id: grant.mandate_id, model_id: model, cap_minor: minor }),
+        body: JSON.stringify({ run_id: runId, mandate_id: grant.mandate_id, model_id: model, cap_minor: minor, route }),
       });
       if (!response.ok || !response.body) throw new Error(`Ladder could not start (${response.status})`);
       const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = "";
@@ -110,7 +110,7 @@ export function OfferLadder() {
     <OfferLadderDisplay rows={rows} busy={busy} event={event} deadline={deadline} capMinor={runCap ?? (Number(cap) * 100 || 15000)} />
     <div role="status" aria-live="polite" className={`rounded-2xl p-5 text-sm border transition-colors duration-500 ${event?.type === "receipt" && event.verified ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-tbc-100 bg-tbc-50 text-tbc-500"}`}>
       {event?.type === "no_qualifying_offer" ? <strong>No qualifying offer · 0 payment attempts</strong>
-        : event?.type === "receipt" && event.verified ? <><strong>Sandbox payment verified</strong><p>{formatMinor(event.receipt!.order.total_minor)} · {event.receipt!.provider_reference}</p><p>Stripe API confirmed amount, currency and order. {event.payment_calls} payment attempt.</p>{event.receipt?.checkout_url && <a className="underline" href={`/checkout/success${new URL(event.receipt.checkout_url).search}`}>View verified receipt</a>}</>
+        : event?.type === "receipt" && event.verified ? <><strong>{event.receipt?.order.route === "solana_devnet" ? "Devnet test-token payment verified" : "Sandbox payment verified"}</strong><p>{formatMinor(event.receipt!.order.total_minor)}{event.receipt?.order.route === "solana_devnet" && " catalog equivalent · settled in Devnet test SPL tokens"} · {event.receipt!.provider_reference}</p><p>{event.receipt?.order.route === "solana_devnet" ? "Finalized on-chain merchant credit verified." : "Stripe API confirmed amount, currency and order."} {event.payment_calls} payment attempt.</p>{event.receipt?.checkout_url && <a className="underline" href={`/checkout/success${new URL(event.receipt.checkout_url).search}`}>View verified receipt</a>}</>
         : <p>{event?.message || (event?.type === "paying" ? "VeriGuard authorized the exact quote. Paying and checking provider status…" : event?.type === "payment_unconfirmed" ? "Payment is not confirmed. Reconcile this order; no second payment was attempted." : event?.type === "guard_refused" ? "VeriGuard refused this purchase. No payment attempted." : busy ? "Waiting for supplier quotes…" : "Choose your rules and start the test.")}</p>}
       {orderId && <p className="mt-2 text-xs break-all">Order: {orderId}</p>}
     </div>

@@ -40,9 +40,7 @@ def compute_id_hash(value: str) -> bytes:
     return hashlib.sha256(value.encode("utf-8")).digest()
 
 
-def compute_audit_commitment(
-    order_id: str, quote_digest: str, mandate_version: int
-) -> str:
+def compute_audit_commitment(order_id: str, quote_digest: str, mandate_version: int) -> str:
     """Compute an opaque SHA-256 audit commitment keeping private data off-chain."""
     payload = f"{order_id}|{quote_digest}|{mandate_version}".encode()
     return hashlib.sha256(payload).hexdigest()

@@ -53,7 +53,13 @@ def build_service(config: Settings) -> VeriGuard:
     return VeriGuard(
         Store(config.gaia_database_path),
         payment_provider=config.payment_provider,
+        enabled_payment_routes=config.enabled_payment_routes,
         payment_client=HttpPaymentClient(config.payment_service_url),
+        payment_clients={
+            "flitt": HttpPaymentClient(config.payment_service_url),
+            "stripe": HttpPaymentClient(config.payment_service_url),
+            "solana_devnet": HttpPaymentClient(config.solana_adapter_url, timeout=90),
+        },
         authorization_secret=secret.get_secret_value() if secret else None,
         authorization_ttl=timedelta(seconds=config.authorization_ttl_seconds),
         screen=load_screen(config),
@@ -90,10 +96,11 @@ def create_app(service: VeriGuard, config: Settings) -> FastAPI:
         return {"status": "ok", "service": "gatekeeper"}
 
     @app.get("/v1/profile")
-    def profile() -> dict[str, str]:
+    def profile() -> dict[str, object]:
         return {
             "mandate_backend": config.mandate_backend,
             "payment_provider": config.payment_provider,
+            "enabled_payment_providers": list(config.enabled_payment_routes),
             "app_env": config.app_env,
             "screen_model": service.screen.model_id if service.screen else "unavailable",
         }

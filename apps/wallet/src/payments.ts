@@ -18,7 +18,13 @@ export interface PaymentsHealth {
 export interface PaymentsProfile {
   // The service doesn't document /v1/profile fields separately, so keep
   // the shape loose; it mirrors the gatekeeper profile in practice.
-  [key: string]: string;
+  payment_provider?: string;
+  provider?: string;
+  mode?: string;
+  enabled_payment_providers?: string[];
+  autopay_enabled?: boolean;
+  autopay_providers?: string[];
+  missing?: string[];
 }
 
 export type OrderStatus =
@@ -48,11 +54,12 @@ export interface AuthorizedOrder {
   line_items: PaymentLineItem[];
   delivery_minor: number;
   total_minor: number;
-  route: "flitt" | "stripe";
+  route: "flitt" | "stripe" | "solana_devnet";
   authorization_id: string;
 }
 
 export interface StoredOrder {
+  settlement?: { asset: string; mint: string; decimals: number; test_minor_units_per_gel_tetri: number };
   order: AuthorizedOrder;
   status: OrderStatus;
   provider_reference: string | null;
@@ -100,12 +107,12 @@ export interface InvoiceEvidenceReport {
 async function request<T>(
   path: string,
   init: RequestInit = {},
-  { timeoutMs = 6000 }: { timeoutMs?: number } = {}
+  { timeoutMs = 6000, base = BASE }: { timeoutMs?: number; base?: string } = {}
 ): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${BASE}${path}`, {
+    const res = await fetch(`${base}${path}`, {
       ...init,
       headers: {
         Accept: "application/json",
@@ -139,9 +146,12 @@ async function request<T>(
 
 export const paymentsApi = {
   health: () => request<PaymentsHealth>("/health"),
-  profile: () => request<PaymentsProfile>("/v1/profile"),
-  getOrder: (order_id: string) =>
-    request<StoredOrder>(`/v1/orders/${encodeURIComponent(order_id)}`),
+  profile: (route?: string) => request<PaymentsProfile>("/v1/profile", {}, {base: route === "solana_devnet" ? (import.meta.env.VITE_SOLANA_BASE || "/sol") : BASE}),
+  getOrder: (order_id: string, route?: string) =>
+    request<StoredOrder>(`/v1/orders/${encodeURIComponent(order_id)}`, {}, {
+      base: route === "solana_devnet" ? (import.meta.env.VITE_SOLANA_BASE || "/sol") : BASE,
+      timeoutMs: route === "solana_devnet" ? 90000 : 6000,
+    }),
   getInvoiceEvidence: (order_id: string, token: string) =>
     request<InvoiceEvidenceReport>(
       `/v1/orders/${encodeURIComponent(order_id)}/invoice-evidence`,

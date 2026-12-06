@@ -22,7 +22,7 @@
     "order_id": { "type": "string", "minLength": 1 },
     "quote_id": { "type": "string", "minLength": 1 },
     "merchant_id": { "type": "string", "minLength": 1 },
-    "route": { "enum": ["flitt", "stripe"] },
+    "route": { "enum": ["flitt", "stripe", "solana_devnet"] },
     "amount_minor": { "type": "integer", "minimum": 1 },
     "currency": { "const": "GEL" },
     "order_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },

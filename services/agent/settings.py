@@ -41,6 +41,7 @@ class AgentSettings(BaseSettings):
         alias="AGENT_HTTP_TIMEOUT_SECONDS",
     )
     payment_service_url: str = "http://127.0.0.1:8010"
+    solana_adapter_url: str = "http://127.0.0.1:8005"
     offer_ladder_enabled: bool = False
     offer_ladder_arrival_seconds: float = Field(default=0.6, ge=0, le=5)
     # Approximate token pricing (USD per 1M tokens) for cost-per-1,000-orders reporting

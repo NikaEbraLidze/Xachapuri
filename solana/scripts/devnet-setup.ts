@@ -25,7 +25,7 @@ async function ensureSol(
   connection: Connection,
   pubkey: PublicKey,
   label: string,
-  minSol = 0.3
+  minSol = 0.03
 ): Promise<void> {
   const balance = await connection.getBalance(pubkey);
   const sol = balance / LAMPORTS_PER_SOL;
@@ -64,8 +64,11 @@ async function main(): Promise<void> {
   );
   const merchant = loadOrCreateKeypair("solana/keys/merchant-keypair.json");
 
-  await ensureSol(connection, owner.publicKey, "Owner", 0.4);
-  await ensureSol(connection, executor.publicKey, "Executor", 0.2);
+  if (await connection.getGenesisHash() !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
+    throw new Error("Only Solana Devnet is supported");
+  }
+  await ensureSol(connection, owner.publicKey, "Owner", 0.03);
+  await ensureSol(connection, executor.publicKey, "Executor", 0.01);
 
   console.log("Creating test SPL mint (decimals = 2, matching integer tetri)...");
   const mint = await createMint(connection, owner, owner.publicKey, null, 2);
