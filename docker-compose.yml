@@ -64,6 +64,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql://gaia:gaia@postgres:5432/gaia}
       GAIA_DATABASE_PATH: /app/.data/gaia.sqlite3
       PAYMENT_SERVICE_URL: http://payments:8010
+      SOLANA_ADAPTER_URL: http://solana-adapter:8005
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
@@ -146,6 +147,7 @@ services:
       VERIGUARD_BASE_URL: http://gatekeeper:8000
       VERIGUARD_SCREEN_URL: http://gatekeeper:8000/v1/screenings
       PAYMENT_SERVICE_URL: http://payments:8010
+      SOLANA_ADAPTER_URL: http://solana-adapter:8005
     ports:
       - "127.0.0.1:8003:8003"
     depends_on:
@@ -185,11 +187,16 @@ services:
   solana-adapter:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: solana/Dockerfile
     env_file:
       - .env
+    environment:
+      GAIA_DATABASE_PATH: /app/.data/gaia.sqlite3
     ports:
       - "127.0.0.1:8005:8005"
+    volumes:
+      - gaia_sqlite_data:/app/.data
+      - ./solana/keys:/app/solana/keys:ro
     healthcheck:
       test:
         [
