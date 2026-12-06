@@ -205,6 +205,16 @@ class ScreeningServiceTests(VeriGuardTestCase):
         self.guard.put_mandate(mandate())
         self.assertEqual(self.guard.decide(intent()).reasons, ["listing_quarantined"])
 
+    def test_blank_fields_are_skipped_not_flagged(self) -> None:
+        request = screening_request()
+        request.offers[0].untrusted_content.raw_description = ""
+        request.offers[0].untrusted_content.seller_notes = "   "
+        offer = self.guard.screen_offers(request).offers[0]
+        self.assertEqual(offer.verdict, "clean")
+        fields = [f.field for f in offer.fields]
+        self.assertNotIn("untrusted_content.raw_description", fields)
+        self.assertNotIn("untrusted_content.seller_notes", fields)
+
     def test_quarantine_is_sticky(self) -> None:
         self.guard.screen_offers(screening_request())
         cleaned = screening_request()

@@ -727,7 +727,11 @@ def _can_move(current: str, target: str) -> bool:
 
 
 def _texts(offer: ScreenOffer) -> list[tuple[str, str]]:
-    """The vendor-written strings in an offer, with the field each came from."""
+    """The vendor-written strings in an offer, with the field each came from.
+
+    Blank strings carry no text to screen, so they are skipped rather than flagged as
+    unsupported (the agent's merchant-profile check sends an empty description).
+    """
     out = []
     if offer.name is not None:
         out.append(("name", offer.name))
@@ -739,7 +743,7 @@ def _texts(offer: ScreenOffer) -> list[tuple[str, str]]:
     for key, value in offer.attributes.items():
         if isinstance(value, str):
             out.append((f"attributes.{key}", value))
-    return out
+    return [(name, text) for name, text in out if text.strip()]
 
 
 def _payment_order(intent: PurchaseIntent, authorization_id: str) -> AuthorizedOrder:
