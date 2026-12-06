@@ -108,7 +108,7 @@ export function TimelineView() {
           </div>
         </div>
         <div className="text-right shrink-0">
-          <StatePill state={order.state} />
+          <StatePill state={order.state} example={order.example} />
           <div className="mt-2 text-2xl font-extrabold text-tbc-500 tabular tracking-tight whitespace-nowrap">
             {formatMinor(total)}
           </div>

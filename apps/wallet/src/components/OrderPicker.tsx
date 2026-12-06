@@ -125,7 +125,7 @@ export function OrderPicker() {
                 <span className="text-sm sm:text-base text-tbc-500 font-bold truncate">
                   {selected.intent.items[0]?.name}
                 </span>
-                <StatePill state={selected.state} />
+                <StatePill state={selected.state} example={selected.example} />
               </div>
               <div className="mono mt-0.5 truncate">
                 {selected.order_id} · {formatMinor(selected.intent.total_minor)}
@@ -242,7 +242,7 @@ export function OrderPicker() {
                     )}
                     <div className="flex items-center justify-between gap-2">
                       <span className="mono truncate">{o.order_id}</span>
-                      <StatePill state={o.state} />
+                      <StatePill state={o.state} example={o.example} />
                     </div>
                     <div className="mt-1.5 text-sm text-tbc-500 font-bold truncate">
                       {o.intent.items[0]?.name}

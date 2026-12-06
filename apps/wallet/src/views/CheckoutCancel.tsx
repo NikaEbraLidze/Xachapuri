@@ -44,6 +44,7 @@ export function CheckoutCancel() {
     : undefined;
 
   const [remote, setRemote] = useState<RemoteState>({ state: "idle" });
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
     if (!orderId || !bankDemo) return;
@@ -65,7 +66,7 @@ export function CheckoutCancel() {
     return () => {
       cancelled = true;
     };
-  }, [orderId]);
+  }, [orderId, refreshVersion]);
 
   const reconciled = remote.state === "ok" ? remote.data : undefined;
 
@@ -76,7 +77,7 @@ export function CheckoutCancel() {
 
   function reviewOrder() {
     if (localOrder) selectOrder(localOrder.order_id);
-    navigate("/");
+    navigate("/?tab=review");
   }
 
   const headline: Partial<Record<OrderStatus, MessageKey>> = {
@@ -182,7 +183,7 @@ export function CheckoutCancel() {
                   href={reconciled.checkout_url}
                   className="mt-1 inline-block text-sm text-tbc-500 font-semibold underline break-all"
                 >
-                  {reconciled.checkout_url}
+                  {t("resumeCheckout")}
                 </a>
               </div>
             )}
@@ -199,6 +200,12 @@ export function CheckoutCancel() {
         </dl>
 
         <div className="relative mt-8 flex items-center justify-center gap-3 flex-wrap">
+          {bankDemo && orderId && (
+            <button className="btn-ghost btn-lg" disabled={remote.state === "loading"}
+              onClick={() => setRefreshVersion(version => version + 1)}>
+              {t(remote.state === "loading" ? "refreshing" : "refreshPayments")}
+            </button>
+          )}
           <button className="btn-primary btn-lg" onClick={reviewOrder}>
             <IconReview width={16} height={16} />
             {t("reviewOrder")}

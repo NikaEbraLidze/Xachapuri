@@ -159,6 +159,8 @@ export interface AgentRun {
 }
 
 export interface Order {
+  /** Built-in display example; never submitted to sandbox services. */
+  example?: boolean;
   order_id: string;
   request_id: string;
   mandate: Mandate;

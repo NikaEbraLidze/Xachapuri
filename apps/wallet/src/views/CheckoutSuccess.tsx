@@ -52,6 +52,7 @@ export function CheckoutSuccess() {
     : undefined;
 
   const [remote, setRemote] = useState<RemoteState>({ state: "idle" });
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
     if (!queryInvoiceToken || !orderId) return;
@@ -81,7 +82,7 @@ export function CheckoutSuccess() {
     return () => {
       cancelled = true;
     };
-  }, [orderId]);
+  }, [orderId, refreshVersion]);
 
   const reconciled = remote.state === "ok" ? remote.data : undefined;
   const copy = reconciled ? STATUS_COPY[reconciled.status] : undefined;
@@ -214,7 +215,7 @@ export function CheckoutSuccess() {
                   href={reconciled.checkout_url}
                   className="mt-1 inline-block text-sm text-solana-purple-700 font-semibold underline break-all"
                 >
-                  {reconciled.checkout_url}
+                  {t("resumeCheckout")}
                 </a>
               </div>
             )}
@@ -231,6 +232,12 @@ export function CheckoutSuccess() {
         </dl>
 
         <div className="relative mt-8 flex items-center justify-center gap-3 flex-wrap">
+          {bankDemo && orderId && (
+            <button className="btn-ghost btn-lg" disabled={remote.state === "loading"}
+              onClick={() => setRefreshVersion(version => version + 1)}>
+              {t(remote.state === "loading" ? "refreshing" : "refreshPayments")}
+            </button>
+          )}
           <button className="btn-primary btn-lg" onClick={backToWallet}>
             <IconArrowLeft width={16} height={16} />
             {t("backToWallet")}

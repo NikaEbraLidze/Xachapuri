@@ -79,7 +79,7 @@ export function AuditView({ onOpenTimeline }: { onOpenTimeline: () => void }) {
                   ) : null}
                 </Td>
                 <Td>
-                  <StatePill state={o.state} />
+                  <StatePill state={o.state} example={o.example} />
                 </Td>
                 <Td mono>{o.receipt?.provider_reference ?? "—"}</Td>
               </tr>
@@ -101,7 +101,7 @@ function OrderRowCard({ order, onOpenTimeline }: { order: Order; onOpenTimeline:
     <li className="rounded-xl border border-tbc-100 bg-tbc-50/60 p-3">
       <div className="flex items-center justify-between gap-2">
         <OrderLink order={order} onOpenTimeline={onOpenTimeline} />
-        <StatePill state={order.state} />
+        <StatePill state={order.state} example={order.example} />
       </div>
       <div className="mt-1 text-xs">{order.intent.items.map(item => item.name).join(", ")}</div>
       <div className="mt-1.5 flex items-center justify-between gap-2">

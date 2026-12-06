@@ -20,8 +20,8 @@ export function DecisionPill({ outcome }: { outcome?: DecisionOutcome }) {
   return <span className={`pill ${map[outcome]}`}>{decisionLabel(outcome, language)}</span>;
 }
 
-export function StatePill({ state }: { state: OrderState }) {
-  const { language } = useLanguage();
+export function StatePill({ state, example = false }: { state: OrderState; example?: boolean }) {
+  const { language, t } = useLanguage();
   const map: Record<OrderState, string> = {
     requested: "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200",
     quoted: "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200",
@@ -44,7 +44,7 @@ export function StatePill({ state }: { state: OrderState }) {
     expired: "bg-red-50 text-red-700 ring-1 ring-red-300",
     superseded: "bg-tbc-100 text-tbc-500 ring-1 ring-tbc-200",
   };
-  return <span className={`pill ${map[state]}`}>{orderStateLabel(state, language)}</span>;
+  return <span className={`pill ${map[state]}`}>{example && `${t("exampleOrder")} · `}{orderStateLabel(state, language)}</span>;
 }
 
 export function RoutePill({ route, offline = false }: { route: PaymentRoute; offline?: boolean }) {
