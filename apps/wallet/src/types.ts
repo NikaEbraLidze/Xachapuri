@@ -18,6 +18,7 @@ export interface PurchaseIntent {
   mandate_version: number;
   agent_id?: string;
   quote_id: string;
+  quote_digest?: string;
   merchant_id: string;
   route: PaymentRoute;
   currency: Currency;

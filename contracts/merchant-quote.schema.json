@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gaia.example/contracts/merchant-quote.schema.json",
+  "title": "GAIA merchant quote",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "quote_id",
+    "quote_digest",
+    "merchant_id",
+    "currency",
+    "items",
+    "subtotal_minor",
+    "delivery_minor",
+    "total_minor",
+    "delivery_city",
+    "supported_routes",
+    "status",
+    "created_at",
+    "quote_expires_at"
+  ],
+  "properties": {
+    "quote_id": {"type": "string", "minLength": 1},
+    "quote_digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "merchant_id": {"type": "string", "minLength": 1},
+    "currency": {"const": "GEL"},
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sku", "name", "quantity", "unit_price_minor"],
+        "properties": {
+          "sku": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "quantity": {"type": "integer", "minimum": 1},
+          "unit_price_minor": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "subtotal_minor": {"type": "integer", "minimum": 0},
+    "delivery_minor": {"type": "integer", "minimum": 0},
+    "total_minor": {"type": "integer", "minimum": 0},
+    "delivery_city": {"type": "string", "minLength": 1},
+    "supported_routes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"enum": ["flitt", "stripe", "solana_devnet"]}
+    },
+    "status": {"enum": ["valid", "price_changed", "out_of_stock", "expired"]},
+    "created_at": {"type": "string", "format": "date-time"},
+    "quote_expires_at": {"type": "string", "format": "date-time"}
+  }
+}
