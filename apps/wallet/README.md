@@ -1,6 +1,36 @@
 # Mariam · Wallet experience
 
-The GAIA wallet collects a shopping request, lets a customer grant or revoke a spending mandate, and shows the order in Review, Timeline, and Bank Audit. The header switches between English and Georgian and remembers that preference in the browser.
+The customer-facing wallet in GAIA: grant a spending mandate, review an agent's order against it, and follow the payment and refund without the browser ever holding the authorization token.
+
+[![React](https://img.shields.io/badge/react-18-61dafb?style=flat-square)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/vite-5-646cff?style=flat-square)](https://vitejs.dev/)
+[![TypeScript](https://img.shields.io/badge/typescript-5-3178c6?style=flat-square)](https://www.typescriptlang.org/)
+[![Tailwind](https://img.shields.io/badge/tailwind-3-38bdf8?style=flat-square)](https://tailwindcss.com/)
+[![Stack](https://img.shields.io/badge/stack-GAIA%20%C2%B7%20Solana-14f195?style=flat-square)](../../README.md)
+[![Status](https://img.shields.io/badge/status-hackathon%20demo-f59e0b?style=flat-square)](#demo-and-verification-checklist)
+
+**Jump to:** [Run the wallet](#run-the-wallet) · [Sandbox](#run-the-bank-managed-sandbox) · [Demo checklist](#demo-and-verification-checklist) · [Flow](#how-the-wallet-flows)
+
+```powershell
+npm.cmd --prefix apps/wallet ci
+npm.cmd --prefix apps/wallet run dev
+```
+
+> [!NOTE]
+> Replay mode starts with the sample SSD orders. A dry-run VeriGuard decision carries no payment authority.
+
+## How the wallet flows
+
+```mermaid
+flowchart LR
+    M[Mandate] --> R[Request]
+    R --> V[Review]
+    V --> C[Checkout]
+    C --> T[Timeline]
+    T --> A[Audit]
+```
+
+The header switches between English and Georgian and remembers that preference in the browser.
 
 ## Run the wallet
 
@@ -49,7 +79,7 @@ The request form sends the customer’s wording through the shopping agent and M
 | 2. Submit a shopping request | Save an active mandate, use the example brief, and submit it in test mode. | The wallet calls the shopping agent, which searches the MCP catalog, screens offers before model input, quotes a qualifying 1 TB SSD, and returns its reason. Review shows the selected offer, quarantined listing(s), zero agent payment calls, and VeriGuard’s separate decision. |
 | 3. Review a changed quote | Submit a new request with the 160 GEL revised quote. Reject it, then repeat with another order and approve it. | The reviewer sees both prices and `order_over_limit`. Rejection has no checkout attempt. Approval applies to the reviewed quote digest. |
 | 4. Verify a hard block | Save a mandate that excludes the fixture merchant, then submit again. | The decision shows `merchant_not_allowed`. Approval and checkout are unavailable. The audit contains no checkout attempt for the order. |
-| 5. Follow a receipt | Restore the fixture merchant in a new mandate version. Open the authorized order’s sandbox checkout from **Timeline** and use the provider's published test card. | The wallet reports paid only after a provider-backed status lookup. The timeline shows the request, quote, authorization, amount, and provider reference. The cancel return also shows paid if the provider confirms it. |
+| 5. Follow a receipt | Restore the fixture merchant in a new mandate version. Open the authorized order's sandbox checkout from **Timeline** and use the provider's published test card. | The wallet reports paid only after a provider-backed status lookup. The timeline shows the request, quote, authorization, amount, and provider reference. The cancel return also shows paid if the provider confirms it. |
 | 6. Follow a refund | Have the payments reviewer issue a sandbox refund through the protected service operation. Click **Refresh from payments** in the wallet. | The same order shows refund pending or refunded based on provider status. The original payment route and provider reference stay visible. |
 | 7. Revoke and review the audit | Revoke an active mandate with an open order, then open the order from **Audit**. | VeriGuard records revocation and prevents a new checkout. The audit row shows the item, merchant, total, reason, outcome, and receipt reference when available. |
 
@@ -63,3 +93,5 @@ npm.cmd --prefix apps/wallet run build
 uv run python -m unittest discover -s services/gatekeeper/tests
 uv run python -m unittest discover -s services/payments/tests
 ```
+
+</details>

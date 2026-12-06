@@ -1,5 +1,5 @@
 import { useLanguage } from "./i18n";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Header } from "./components/Header";
 import { OrderPicker } from "./components/OrderPicker";
 import { ContextRail } from "./components/ContextRail";
@@ -60,6 +60,28 @@ function WalletHome() {
   const tabParam = new URLSearchParams(search).get("tab");
   const requestedTab = TABS.some(tab => tab.id === tabParam) ? tabParam as Tab : undefined;
   const [tab, setTab] = useState<Tab>(requestedTab ?? (bankDemo ? "customerRequest" : "review"));
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({
+    customerRequest: null,
+    timeline: null,
+    review: null,
+    mandate: null,
+    audit: null,
+  });
+
+  function onTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    const last = TABS.length - 1;
+    let next = index;
+    if (event.key === "ArrowRight") next = index === last ? 0 : index + 1;
+    else if (event.key === "ArrowLeft") next = index === 0 ? last : index - 1;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = last;
+    else return;
+    event.preventDefault();
+    const nextId = TABS[next].id;
+    setTab(nextId);
+    tabRefs.current[nextId]?.focus();
+  }
+
   return (
     <main className={`flex-1 w-full mx-auto px-4 sm:px-6 xl:px-10 py-4 sm:py-6 grid grid-cols-1 gap-4 sm:gap-6 ${tab === "offerLadder" ? "max-w-[1240px]" : "xl:grid-cols-[minmax(0,1fr)_340px]"}`}>
       <section className="space-y-4 sm:space-y-6 min-w-0">
@@ -68,20 +90,24 @@ function WalletHome() {
         <nav
           className="card inline-flex flex-wrap items-center gap-1 p-1.5"
           role="tablist"
+          aria-label={t("walletName")}
         >
-          {TABS.map(({ id, icon: Icon }) => {
+          {TABS.map(({ id, icon: Icon }, index) => {
             const active = tab === id;
             return (
               <button
                 key={id}
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setTab(id);
-                  const url = new URL(window.location.href);
-                  url.searchParams.set("tab", id);
-                  window.history.replaceState(window.history.state, "", url);
+                id={`tab-${id}`}
+                ref={(el) => {
+                  tabRefs.current[id] = el;
                 }}
+                role="tab"
+                type="button"
+                aria-selected={active}
+                aria-controls={`tabpanel-${id}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => setTab(id)}
+                onKeyDown={(event) => onTabKeyDown(event, index)}
                 className={`inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-bold transition whitespace-nowrap ${
                   active
                     ? "bg-tbc-500 text-white shadow-[0_6px_14px_-6px_rgba(11,56,157,0.55)]"
@@ -95,12 +121,19 @@ function WalletHome() {
           })}
         </nav>
 
-        {tab === "customerRequest" && <RequestView onSubmitted={() => setTab("review")} />}
-        {tab === "offerLadder" && <OfferLadder />}
-        {tab === "timeline" && <TimelineView />}
-        {tab === "review" && <ReviewPanel />}
-        {tab === "mandate" && <MandateView />}
-        {tab === "audit" && <AuditView onOpenTimeline={() => setTab("timeline")} />}
+        <div
+          id={`tabpanel-${tab}`}
+          role="tabpanel"
+          aria-labelledby={`tab-${tab}`}
+          tabIndex={0}
+          className="focus:outline-none"
+        >
+          {tab === "customerRequest" && <RequestView onSubmitted={() => setTab("review")} />}
+          {tab === "timeline" && <TimelineView />}
+          {tab === "review" && <ReviewPanel />}
+          {tab === "mandate" && <MandateView />}
+          {tab === "audit" && <AuditView onOpenTimeline={() => setTab("timeline")} />}
+        </div>
       </section>
 
       {tab !== "offerLadder" && <aside className="h-fit min-w-0 xl:sticky xl:top-[80px]">
