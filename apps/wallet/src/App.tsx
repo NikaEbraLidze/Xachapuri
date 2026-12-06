@@ -1,5 +1,5 @@
 import { useLanguage } from "./i18n";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Header } from "./components/Header";
 import { OrderPicker } from "./components/OrderPicker";
 import { ContextRail } from "./components/ContextRail";
@@ -20,7 +20,7 @@ import {
   IconRequest,
   IconTimeline,
 } from "./components/Icons";
-import { useLocation } from "./router";
+import { navigate, useLocation } from "./router";
 
 type Tab = "customerRequest" | "timeline" | "review" | "mandate" | "audit" | "offerLadder";
 
@@ -59,9 +59,22 @@ function WalletHome() {
   const { search } = useLocation();
   const tabParam = new URLSearchParams(search).get("tab");
   const requestedTab = TABS.some(tab => tab.id === tabParam) ? tabParam as Tab : undefined;
-  const [tab, setTab] = useState<Tab>(requestedTab ?? (bankDemo ? "customerRequest" : "review"));
+  const tab = requestedTab ?? (bankDemo ? "customerRequest" : "review");
+  const [ladderVisited, setLadderVisited] = useState(tab === "offerLadder");
+
+  useEffect(() => {
+    if (tab === "offerLadder") setLadderVisited(true);
+  }, [tab]);
+
+  function openTab(id: Tab) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", id);
+    navigate(url.pathname + url.search + url.hash);
+  }
+
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({
     customerRequest: null,
+    offerLadder: null,
     timeline: null,
     review: null,
     mandate: null,
@@ -78,7 +91,7 @@ function WalletHome() {
     else return;
     event.preventDefault();
     const nextId = TABS[next].id;
-    setTab(nextId);
+    openTab(nextId);
     tabRefs.current[nextId]?.focus();
   }
 
@@ -106,7 +119,7 @@ function WalletHome() {
                 aria-selected={active}
                 aria-controls={`tabpanel-${id}`}
                 tabIndex={active ? 0 : -1}
-                onClick={() => setTab(id)}
+                onClick={() => openTab(id)}
                 onKeyDown={(event) => onTabKeyDown(event, index)}
                 className={`inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-bold transition whitespace-nowrap ${
                   active
@@ -128,11 +141,15 @@ function WalletHome() {
           tabIndex={0}
           className="focus:outline-none"
         >
-          {tab === "customerRequest" && <RequestView onSubmitted={() => setTab("review")} />}
+          {tab === "customerRequest" && <RequestView onSubmitted={() => openTab("review")} />}
+          {/* Keep the stream and purchase lock alive while visiting other wallet tabs. */}
+          {(ladderVisited || tab === "offerLadder") && (
+            <div hidden={tab !== "offerLadder"}><OfferLadder /></div>
+          )}
           {tab === "timeline" && <TimelineView />}
-          {tab === "review" && <ReviewPanel />}
+          {tab === "review" && <ReviewPanel onOpenTimeline={() => openTab("timeline")} />}
           {tab === "mandate" && <MandateView />}
-          {tab === "audit" && <AuditView onOpenTimeline={() => setTab("timeline")} />}
+          {tab === "audit" && <AuditView onOpenTimeline={() => openTab("timeline")} />}
         </div>
       </section>
 

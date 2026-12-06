@@ -58,6 +58,18 @@ its checks. The last run's budget stays attached to its evidence when editing th
 request. Reduced-motion preferences disable animations. Open `/?tab=offerLadder` to go
 straight to the display.
 
+Wallet tabs, including automatic navigation after a request and links from Bank Audit,
+share the same URL navigation and support browser Back/Forward. Once opened, Offer
+Ladder stays mounted when visiting another wallet tab: the quote stream, run budget,
+and one-purchase lock remain active. This retains the run within the current wallet
+page; a full reload or leaving the wallet still ends that in-memory display.
+
+An authorized request offers **Continue to checkout** in Review, which opens Timeline
+without starting a payment. Checkout return pages offer **Refresh from payments** to
+recheck a delayed provider confirmation or recover from a temporary status error. The
+return URL itself never confirms payment; a pending result remains unconfirmed until
+the payment service reports otherwise.
+
 1. Set up the Python environment from the root lockfile with `uv sync --locked`. Follow the [VeriGuard setup](../../services/gatekeeper/README.md) and [payments setup](../../services/payments/README.md). Use a separate sandbox database, a shared local authorization secret, and Flitt’s published test credentials.
 2. Start VeriGuard on port 8000, payments on port 8010, the [MCP merchant](../../services/merchant/README.md) on port 8004, and the [shopping agent](../../services/agent/README.md) on port 8003. For a reproducible zero-LLM-cost run, set `$env:AGENT_MODE = 'deterministic'` before starting the agent. Set `GEMINI_API_KEY` locally only if you intend to use live Gemini mode. The agent screens merchant text, selects a quote, and performs a non-authorizing VeriGuard evaluation; VeriGuard’s wallet decision remains the authority check. The agent never calls payments.
 3. For local hosted checkout, set the payment return URLs to `http://localhost:5173/checkout/success` and `http://localhost:5173/checkout/cancel`. Open the wallet with that same host so it can recover the order from browser session storage.
